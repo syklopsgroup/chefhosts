@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: chefhosts
+    env: node
+    plan: standard
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        scope: build,runtime
+    autoDeploy: true
+    branch: main
