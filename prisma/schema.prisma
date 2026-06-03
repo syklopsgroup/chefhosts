@@ -1,0 +1,467 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  HOST
+  CHEF
+  ADMIN
+}
+
+enum EventStatus {
+  DRAFT
+  OPEN
+  NEGOTIATING
+  BOOKED
+  COMPLETED
+  CANCELLED
+}
+
+enum EventType {
+  HOST_EVENT
+  CHEF_CREATED_EVENT
+}
+
+enum InterestStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+}
+
+enum DealStatus {
+  PENDING
+  AGREED
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  UNPAID
+  PENDING
+  PAID_MOCK
+  CANCELLED
+}
+
+enum PayoutStatus {
+  NOT_APPLICABLE
+  PENDING_MOCK
+  COMPLETED_MOCK
+}
+
+enum EventInviteStatus {
+  SENT
+  ACCEPTED
+  DECLINED
+  EXPIRED
+}
+
+enum AttendanceStatus {
+  INVITED
+  ACCEPTED
+  DECLINED
+  ATTENDED
+  NO_SHOW
+}
+
+model User {
+  id                      String    @id @default(cuid())
+  name                    String?
+  email                   String?   @unique
+  emailVerified           DateTime?
+  image                   String?
+  imageUrl                String?
+  passwordHash            String?
+  firstName               String?
+  lastName                String?
+  displayName             String?
+  bio                     String?
+  city                    String?
+  state                   String?
+  cuisineSpecialties      String[]  @default([])
+  hostingInterests        String[]  @default([])
+  socialLinks             Json?
+  notificationPreferences Json?
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+
+  roles                 UserRole[]
+  accounts              Account[]
+  sessions              Session[]
+  chefProfile           ChefProfile?
+  hostProfile           HostProfile?
+  eventInterests        EventInterest[]
+  guestDishRatings      GuestDishRating[]
+  guestChefRatings      GuestChefRating[]
+  chefHostRatingsGiven  ChefHostRating[]  @relation("ChefHostRatingsGiven")
+  chefHostRatingsTarget ChefHostRating[]  @relation("ChefHostRatingsTarget")
+  ownedEvents           Event[]           @relation("OwnedEvents")
+  sentEventInvites      EventInvite[]     @relation("SentEventInvites")
+  eventGuestAttendances EventGuest[]
+  sentMessages          Message[]         @relation("SentMessages")
+  receivedMessages      Message[]         @relation("ReceivedMessages")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model UserRole {
+  id        String   @id @default(cuid())
+  userId    String
+  role      Role
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, role])
+  @@index([role])
+}
+
+model ChefProfile {
+  id               String   @id @default(cuid())
+  userId           String   @unique
+  displayName      String
+  bio              String?
+  city             String
+  cuisines         String[]
+  yearsExperience  Int?
+  hourlyRateCents  Int?
+  stripeAccountRef String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  // TODO: Stripe Connect chef onboarding will store and verify the connected account here.
+  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  events           Event[]
+  interests        EventInterest[]
+  deals            Deal[]
+  dishes           Dish[]
+  guestChefRatings GuestChefRating[]
+  chefHostRatings  ChefHostRating[]  @relation("ChefProfileHostRatings")
+  messagesAsChef   Message[]         @relation("ChefMessages")
+}
+
+model HostProfile {
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  displayName    String
+  bio            String?
+  city           String
+  venueName      String?
+  venueAddress   String?
+  kitchenDetails String?
+  capacity       Int?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  events          Event[]
+  deals           Deal[]
+  chefHostRatings ChefHostRating[] @relation("HostProfileChefRatings")
+  messagesAsHost  Message[]        @relation("HostMessages")
+}
+
+model Event {
+  id                     String        @id @default(cuid())
+  ownerId                String
+  hostProfileId          String
+  chefProfileId          String?
+  createdByRole          Role
+  eventType              EventType     @default(HOST_EVENT)
+  acceptingChefInterests Boolean       @default(true)
+  title                  String
+  description            String
+  city                   String
+  venueName              String?
+  venueAddress           String?
+  cuisine                String
+  eventDate              DateTime
+  seats                  Int
+  pricePerSeatCents      Int?
+  status                 EventStatus   @default(DRAFT)
+  paymentStatus          PaymentStatus @default(UNPAID)
+  payoutStatus           PayoutStatus  @default(NOT_APPLICABLE)
+  platformFeeCents       Int           @default(0)
+  createdAt              DateTime      @default(now())
+  updatedAt              DateTime      @updatedAt
+
+  // TODO: Stripe Connect host payment will replace mock payment status tracking.
+  // TODO: Stripe Connect platform fee will be calculated and collected from event payments.
+  // TODO: Stripe Connect chef payout will replace mock payout status tracking.
+  // TODO: Stripe Connect refund/cancellation logic should map event cancellation to PaymentIntent refund state.
+  // TODO: Stripe Connect payment dispute handling should persist dispute ids and resolution state.
+  owner            User              @relation("OwnedEvents", fields: [ownerId], references: [id], onDelete: Cascade)
+  hostProfile      HostProfile       @relation(fields: [hostProfileId], references: [id])
+  chefProfile      ChefProfile?      @relation(fields: [chefProfileId], references: [id])
+  interests        EventInterest[]
+  deals            Deal[]
+  dishes           Dish[]
+  guestDishRatings GuestDishRating[]
+  guestChefRatings GuestChefRating[]
+  chefHostRatings  ChefHostRating[]
+  invites          EventInvite[]
+  guests           EventGuest[]
+  messages         Message[]
+
+  @@index([ownerId])
+  @@index([hostProfileId])
+  @@index([chefProfileId])
+  @@index([eventType])
+  @@index([acceptingChefInterests])
+  @@index([status])
+  @@index([eventDate])
+}
+
+model EventInvite {
+  id              String            @id @default(cuid())
+  eventId         String
+  invitedByUserId String
+  inviteToken     String            @unique
+  email           String?
+  status          EventInviteStatus @default(SENT)
+  createdAt       DateTime          @default(now())
+  acceptedAt      DateTime?
+  declinedAt      DateTime?
+
+  event         Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  invitedByUser User         @relation("SentEventInvites", fields: [invitedByUserId], references: [id], onDelete: Cascade)
+  guests        EventGuest[]
+
+  @@index([eventId])
+  @@index([invitedByUserId])
+  @@index([status])
+}
+
+model EventGuest {
+  id               String           @id @default(cuid())
+  eventId          String
+  userId           String?
+  guestName        String?
+  guestEmail       String?
+  inviteId         String?
+  attendanceStatus AttendanceStatus @default(INVITED)
+  hasRated         Boolean          @default(false)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  event  Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user   User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  invite EventInvite? @relation(fields: [inviteId], references: [id], onDelete: SetNull)
+
+  @@index([eventId])
+  @@index([userId])
+  @@index([inviteId])
+  @@index([attendanceStatus])
+}
+
+model EventInterest {
+  id            String         @id @default(cuid())
+  eventId       String
+  chefProfileId String
+  userId        String
+  status        InterestStatus @default(PENDING)
+  note          String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  event       Event       @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  chefProfile ChefProfile @relation(fields: [chefProfileId], references: [id], onDelete: Cascade)
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deal        Deal?
+
+  @@unique([eventId, chefProfileId])
+  @@index([chefProfileId])
+  @@index([userId])
+  @@index([status])
+}
+
+model Deal {
+  id               String        @id @default(cuid())
+  eventId          String
+  eventInterestId  String?       @unique
+  hostProfileId    String
+  chefProfileId    String
+  status           DealStatus    @default(PENDING)
+  paymentStatus    PaymentStatus @default(UNPAID)
+  payoutStatus     PayoutStatus  @default(NOT_APPLICABLE)
+  proposedFeeCents Int?
+  agreedFeeCents   Int?
+  platformFeeCents Int           @default(0)
+  terms            String?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  // TODO: Stripe Connect host payment will create and confirm a PaymentIntent for this deal.
+  // TODO: Stripe Connect platform fee will be applied through application fees.
+  // TODO: Stripe Connect chef payout will transfer funds to the connected chef account.
+  // TODO: Stripe Connect refund/cancellation logic will decide whether to refund, partially refund, or release funds.
+  // TODO: Stripe Connect payment dispute handling will track dispute evidence, deadlines, and outcomes.
+  event         Event          @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  eventInterest EventInterest? @relation(fields: [eventInterestId], references: [id])
+  hostProfile   HostProfile    @relation(fields: [hostProfileId], references: [id])
+  chefProfile   ChefProfile    @relation(fields: [chefProfileId], references: [id])
+  messages      Message[]
+
+  @@index([eventId])
+  @@index([hostProfileId])
+  @@index([chefProfileId])
+  @@index([status])
+}
+
+model Dish {
+  id            String   @id @default(cuid())
+  chefProfileId String
+  eventId       String?
+  name          String
+  description   String?
+  cuisine       String?
+  imageUrl      String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  chefProfile      ChefProfile       @relation(fields: [chefProfileId], references: [id], onDelete: Cascade)
+  event            Event?            @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  guestDishRatings GuestDishRating[]
+
+  @@index([chefProfileId])
+  @@index([eventId])
+}
+
+model GuestDishRating {
+  id           String   @id @default(cuid())
+  guestId      String
+  dishId       String
+  eventId      String?
+  rating       Int
+  taste        Int?
+  presentation Int?
+  creativity   Int?
+  overall      Int?
+  comment      String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  guest User   @relation(fields: [guestId], references: [id], onDelete: Cascade)
+  dish  Dish   @relation(fields: [dishId], references: [id], onDelete: Cascade)
+  event Event? @relation(fields: [eventId], references: [id], onDelete: SetNull)
+
+  @@unique([guestId, dishId, eventId])
+  @@index([dishId])
+  @@index([eventId])
+}
+
+model GuestChefRating {
+  id                String   @id @default(cuid())
+  guestId           String
+  chefProfileId     String
+  eventId           String?
+  rating            Int
+  professionalism   Int?
+  timing            Int?
+  interaction       Int?
+  overallExperience Int?
+  comment           String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  guest       User        @relation(fields: [guestId], references: [id], onDelete: Cascade)
+  chefProfile ChefProfile @relation(fields: [chefProfileId], references: [id], onDelete: Cascade)
+  event       Event?      @relation(fields: [eventId], references: [id], onDelete: SetNull)
+
+  @@unique([guestId, chefProfileId, eventId])
+  @@index([chefProfileId])
+  @@index([eventId])
+}
+
+model ChefHostRating {
+  id                       String   @id @default(cuid())
+  chefUserId               String
+  hostUserId               String
+  chefProfileId            String
+  hostProfileId            String
+  eventId                  String?
+  rating                   Int
+  communication            Int?
+  kitchenCleanliness       Int?
+  ingredientReadiness      Int?
+  guestBehavior            Int?
+  overallHostingExperience Int?
+  comment                  String?
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+
+  chefUser    User        @relation("ChefHostRatingsGiven", fields: [chefUserId], references: [id], onDelete: Cascade)
+  hostUser    User        @relation("ChefHostRatingsTarget", fields: [hostUserId], references: [id], onDelete: Cascade)
+  chefProfile ChefProfile @relation("ChefProfileHostRatings", fields: [chefProfileId], references: [id], onDelete: Cascade)
+  hostProfile HostProfile @relation("HostProfileChefRatings", fields: [hostProfileId], references: [id], onDelete: Cascade)
+  event       Event?      @relation(fields: [eventId], references: [id], onDelete: SetNull)
+
+  @@unique([chefUserId, hostUserId, eventId])
+  @@index([chefProfileId])
+  @@index([hostProfileId])
+  @@index([eventId])
+}
+
+model Message {
+  id            String    @id @default(cuid())
+  senderId      String
+  recipientId   String
+  eventId       String?
+  dealId        String?
+  chefProfileId String?
+  hostProfileId String?
+  body          String
+  readAt        DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  sender      User         @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  recipient   User         @relation("ReceivedMessages", fields: [recipientId], references: [id], onDelete: Cascade)
+  event       Event?       @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  deal        Deal?        @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  chefProfile ChefProfile? @relation("ChefMessages", fields: [chefProfileId], references: [id], onDelete: SetNull)
+  hostProfile HostProfile? @relation("HostMessages", fields: [hostProfileId], references: [id], onDelete: SetNull)
+
+  @@index([senderId])
+  @@index([recipientId])
+  @@index([eventId])
+  @@index([dealId])
+}

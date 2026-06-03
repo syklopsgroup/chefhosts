@@ -1,0 +1,74 @@
+"use client";
+
+import Link from "next/link";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import type { HostEvent } from "@/lib/host-events";
+import { cn, formatCurrency } from "@/lib/utils";
+
+type HostEventCardProps = {
+  event: HostEvent;
+  context?: "host" | "chef";
+};
+
+export function HostEventCard({ event, context = "host" }: HostEventCardProps) {
+  return (
+    <Card className="overflow-hidden transition hover:-translate-y-0.5 hover:shadow-md">
+      <div className={cn("h-32 bg-gradient-to-br", event.imageGradient)} />
+      <CardContent className="space-y-4 pt-5">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <Link href={`/events/${event.id}`}>
+              <h3 className="text-base font-semibold text-stone-950 hover:text-emerald-700">
+                {event.title}
+              </h3>
+            </Link>
+            <p className="mt-1 text-sm text-stone-600">
+              {event.region} · {event.diningStyle}
+            </p>
+          </div>
+          <div className="flex flex-col items-end gap-2">
+            <Badge>{event.status}</Badge>
+            <Badge className="bg-white">
+              {event.eventType === "HOST_EVENT" ? "Host event" : "Chef event"}
+            </Badge>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 text-sm">
+          <div>
+            <p className="text-stone-500">Date/time</p>
+            <p className="font-medium text-stone-900">{event.dateTime}</p>
+          </div>
+          <div>
+            <p className="text-stone-500">Guests</p>
+            <p className="font-medium text-stone-900">{event.guestCount}</p>
+          </div>
+          <div>
+            <p className="text-stone-500">Cuisine</p>
+            <p className="font-medium text-stone-900">{event.cuisine}</p>
+          </div>
+          <div>
+            <p className="text-stone-500">Budget</p>
+            <p className="font-medium text-stone-900">{event.budgetRange}</p>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between border-t border-stone-100 pt-4">
+          <span className="text-sm text-stone-500">
+            {context === "chef" && event.acceptingChefInterests
+              ? "Open for chef interest"
+              : event.chef}
+          </span>
+          <span className="font-semibold text-stone-950">
+            {formatCurrency(event.priceCents)}
+          </span>
+        </div>
+        <Button asChild className="w-full" variant="outline">
+          <Link href={`/events/${event.id}`}>View event</Link>
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
