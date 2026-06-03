@@ -216,6 +216,11 @@ model Event {
   eventDate              DateTime
   seats                  Int
   pricePerSeatCents      Int?
+  budgetRange            String?
+  availableIngredients   String?
+  kitchenNotes           String?
+  chefShouldBring        String?
+  diningStyle            String?
   status                 EventStatus   @default(DRAFT)
   paymentStatus          PaymentStatus @default(UNPAID)
   payoutStatus           PayoutStatus  @default(NOT_APPLICABLE)
@@ -314,20 +319,25 @@ model EventInterest {
 }
 
 model Deal {
-  id               String        @id @default(cuid())
-  eventId          String
-  eventInterestId  String?       @unique
-  hostProfileId    String
-  chefProfileId    String
-  status           DealStatus    @default(PENDING)
-  paymentStatus    PaymentStatus @default(UNPAID)
-  payoutStatus     PayoutStatus  @default(NOT_APPLICABLE)
-  proposedFeeCents Int?
-  agreedFeeCents   Int?
-  platformFeeCents Int           @default(0)
-  terms            String?
-  createdAt        DateTime      @default(now())
-  updatedAt        DateTime      @updatedAt
+  id                   String        @id @default(cuid())
+  eventId              String
+  eventInterestId      String?       @unique
+  hostProfileId        String
+  chefProfileId        String
+  status               DealStatus    @default(PENDING)
+  paymentStatus        PaymentStatus @default(UNPAID)
+  payoutStatus         PayoutStatus  @default(NOT_APPLICABLE)
+  proposedFeeCents     Int?
+  agreedFeeCents       Int?
+  platformFeeCents     Int           @default(0)
+  proposedMenu         String?
+  agreedMenu           String?
+  agreedIngredients    String?
+  chefResponsibilities String?
+  hostResponsibilities String?
+  terms                String?
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
 
   // TODO: Stripe Connect host payment will create and confirm a PaymentIntent for this deal.
   // TODO: Stripe Connect platform fee will be applied through application fees.
@@ -353,6 +363,9 @@ model Dish {
   name          String
   description   String?
   cuisine       String?
+  courseType    String?
+  ingredients   String?
+  displayOrder  Int      @default(0)
   imageUrl      String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
@@ -367,7 +380,7 @@ model Dish {
 
 model GuestDishRating {
   id           String   @id @default(cuid())
-  guestId      String
+  guestId      String?
   dishId       String
   eventId      String?
   rating       Int
@@ -379,18 +392,18 @@ model GuestDishRating {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  guest User   @relation(fields: [guestId], references: [id], onDelete: Cascade)
+  guest User?  @relation(fields: [guestId], references: [id], onDelete: SetNull)
   dish  Dish   @relation(fields: [dishId], references: [id], onDelete: Cascade)
   event Event? @relation(fields: [eventId], references: [id], onDelete: SetNull)
 
-  @@unique([guestId, dishId, eventId])
+  @@index([guestId])
   @@index([dishId])
   @@index([eventId])
 }
 
 model GuestChefRating {
   id                String   @id @default(cuid())
-  guestId           String
+  guestId           String?
   chefProfileId     String
   eventId           String?
   rating            Int
@@ -402,11 +415,11 @@ model GuestChefRating {
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
-  guest       User        @relation(fields: [guestId], references: [id], onDelete: Cascade)
+  guest       User?       @relation(fields: [guestId], references: [id], onDelete: SetNull)
   chefProfile ChefProfile @relation(fields: [chefProfileId], references: [id], onDelete: Cascade)
   event       Event?      @relation(fields: [eventId], references: [id], onDelete: SetNull)
 
-  @@unique([guestId, chefProfileId, eventId])
+  @@index([guestId])
   @@index([chefProfileId])
   @@index([eventId])
 }
