@@ -1,4 +1,8 @@
+"use client";
+
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { InterestForm } from "@/components/chef/interest-form";
 import { EventMenu } from "@/components/menu/event-menu";
 import { EventRatingSummary } from "@/components/rating/rating-summary";
@@ -6,14 +10,16 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import {
-  acceptInterestAction,
-  rejectInterestAction,
-} from "@/lib/actions/deals";
+  getChefInterestsForEvent,
+  updateChefInterestStatus,
+  type ChefInterest,
+} from "@/lib/chef-interests";
+import { getHostEvent, type HostEvent } from "@/lib/host-events";
 import {
-  getDbDealForEvent,
-  getDbEvent,
-  getDbEventInterests,
-} from "@/lib/db-marketplace";
+  createDealFromInterest,
+  getNegotiationDealForEvent,
+  type NegotiationDeal,
+} from "@/lib/mock-deals";
 import {
   canManageEventInterest,
   canSendGuestInvites,
@@ -24,18 +30,42 @@ import {
 } from "@/lib/permissions";
 import { formatCurrency } from "@/lib/utils";
 
-export async function EventDetail({
+export function EventDetail({
   eventId,
   user,
 }: {
   eventId: string;
   user?: PermissionUser | null;
 }) {
-  const [event, rawInterests, deal] = await Promise.all([
-    getDbEvent(eventId),
-    getDbEventInterests(eventId),
-    getDbDealForEvent(eventId),
-  ]);
+  const router = useRouter();
+  const [event, setEvent] = useState<HostEvent | undefined>();
+  const [interests, setInterests] = useState<ChefInterest[]>([]);
+  const [deal, setDeal] = useState<NegotiationDeal | undefined>();
+
+  useEffect(() => {
+    const refreshEventState = () => {
+      const nextEvent = getHostEvent(eventId);
+      const nextDeal = getNegotiationDealForEvent(eventId);
+      const visibleInterests = nextEvent
+        ? getChefInterestsForEvent(eventId).filter((item) =>
+            canViewEventInterests(user, nextEvent, item),
+          )
+        : [];
+
+      setEvent(nextEvent);
+      setInterests(visibleInterests);
+      setDeal(nextDeal);
+    };
+
+    refreshEventState();
+    window.addEventListener("chefhosts:chef-interests", refreshEventState);
+    window.addEventListener("chefhosts:deals", refreshEventState);
+
+    return () => {
+      window.removeEventListener("chefhosts:chef-interests", refreshEventState);
+      window.removeEventListener("chefhosts:deals", refreshEventState);
+    };
+  }, [eventId, user]);
 
   if (!event) {
     return (
@@ -47,7 +77,7 @@ export async function EventDetail({
               Event unavailable
             </h1>
             <p className="mt-3 text-stone-600">
-              This event is not available in the database.
+              This mock event is not in the local host event list.
             </p>
             <Button asChild className="mt-6">
               <Link href="/events">Back to events</Link>
@@ -58,9 +88,24 @@ export async function EventDetail({
     );
   }
 
-  const interests = rawInterests.filter((interest) =>
-    canViewEventInterests(user, event, interest),
-  );
+  function handleAcceptInterest(interest: ChefInterest) {
+    if (!event) {
+      return;
+    }
+
+    updateChefInterestStatus(interest.id, "ACCEPTED");
+    const acceptedDeal = createDealFromInterest(event, interest);
+    router.push(`/deals/${acceptedDeal.id}`);
+  }
+
+  function handleRejectInterest(interest: ChefInterest) {
+    updateChefInterestStatus(interest.id, "REJECTED");
+    setInterests((current) =>
+      current.map((item) =>
+        item.id === interest.id ? { ...item, status: "REJECTED" } : item,
+      ),
+    );
+  }
 
   return (
     <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
@@ -126,24 +171,19 @@ export async function EventDetail({
                     </div>
                     {interest.status === "PENDING" ? (
                       <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-                        <form action={acceptInterestAction}>
-                          <input
-                            name="interestId"
-                            type="hidden"
-                            value={interest.id}
-                          />
-                          <Button type="submit">Accept interest</Button>
-                        </form>
-                        <form action={rejectInterestAction}>
-                          <input
-                            name="interestId"
-                            type="hidden"
-                            value={interest.id}
-                          />
-                          <Button type="submit" variant="outline">
-                            Reject
-                          </Button>
-                        </form>
+                        <Button
+                          type="button"
+                          onClick={() => handleAcceptInterest(interest)}
+                        >
+                          Accept interest
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => handleRejectInterest(interest)}
+                        >
+                          Reject
+                        </Button>
                       </div>
                     ) : null}
                   </div>
@@ -238,9 +278,12 @@ export async function EventDetail({
           <div className="flex flex-col gap-3">
             {!user ? (
               <Button asChild variant="outline">
-                <Link href="/login">Log in to Bid</Link>
+                <Link href="/login">Login to Bid</Link>
               </Button>
             ) : null}
+            <Button asChild variant="outline">
+              <Link href={`/hosts/${event.hostId}`}>View host profile</Link>
+            </Button>
             {deal ? (
               <Button asChild>
                 <Link href={`/deals/${deal.id}`}>View deal</Link>
@@ -250,11 +293,6 @@ export async function EventDetail({
                 <Link href="/events">Browse opportunities</Link>
               </Button>
             )}
-            <Button asChild variant="outline">
-              <Link href={`/hosts/${event.hostUserId ?? event.hostId}`}>
-                View host profile
-              </Link>
-            </Button>
           </div>
         </div>
       </div>
