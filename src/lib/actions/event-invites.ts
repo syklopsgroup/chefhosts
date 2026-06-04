@@ -3,15 +3,38 @@
 import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
-import { requireUser } from "@/lib/authz";
+import { requireVerifiedUser } from "@/lib/authz";
 import { emailEvents } from "@/lib/email/events";
 import { prisma } from "@/lib/prisma";
 import { canSendGuestInvites } from "@/lib/permissions";
+import { checkRateLimit, getRateLimitIpKey, verifyMathChallenge } from "@/lib/security";
 
 export async function createEventInviteAction(formData: FormData) {
-  const session = await requireUser();
+  const session = await requireVerifiedUser(`/events/${String(formData.get("eventId") ?? "")}/invites`);
   const eventId = String(formData.get("eventId") ?? "");
   const email = String(formData.get("email") ?? "").trim();
+
+  const rateLimit = await checkRateLimit({
+    action: "create-invite",
+    key: `user:${session.user.id}`,
+    limit: 50,
+    userId: session.user.id,
+    windowSeconds: 24 * 60 * 60,
+  });
+
+  if (!rateLimit.allowed) {
+    redirect(`/events/${eventId}/invites?error=rate-limit`);
+  }
+
+  const puzzleOk = await verifyMathChallenge({
+    action: "create-invite",
+    answer: formData.get("mathAnswer"),
+    challengeId: formData.get("mathChallengeId"),
+  });
+
+  if (!puzzleOk) {
+    redirect(`/events/${eventId}/invites?error=math`);
+  }
 
   const event = await prisma.event.findUnique({
     where: { id: eventId },
@@ -80,6 +103,32 @@ async function respondToInvite(
   const token = String(formData.get("token") ?? "");
   const guestName = String(formData.get("guestName") ?? "").trim();
   const guestEmail = String(formData.get("guestEmail") ?? "").trim();
+
+  if (session?.user?.id && !session.user.emailVerified) {
+    redirect(`/invite/${token}?error=verify-email-required`);
+  }
+
+  const puzzleOk = await verifyMathChallenge({
+    action: "invite-response",
+    answer: formData.get("mathAnswer"),
+    challengeId: formData.get("mathChallengeId"),
+  });
+
+  if (!puzzleOk) {
+    redirect(`/invite/${token}?error=math`);
+  }
+
+  const rateLimit = await checkRateLimit({
+    action: "invite-response",
+    key: await getRateLimitIpKey("invite-response"),
+    limit: 10,
+    userId: session?.user?.id,
+    windowSeconds: 60 * 60,
+  });
+
+  if (!rateLimit.allowed) {
+    redirect(`/invite/${token}?error=rate-limit`);
+  }
 
   const invite = await prisma.eventInvite.findUnique({
     where: { inviteToken: token },

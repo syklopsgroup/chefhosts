@@ -3,12 +3,32 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { signupAction } from "@/lib/actions/account";
 import { SiteHeader } from "@/components/layout/site-header";
+import { MathChallengeFields } from "@/components/security/math-challenge-fields";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { createMathChallenge } from "@/lib/security";
 
-export default async function SignupPage() {
+export const dynamic = "force-dynamic";
+
+const errorMessages: Record<string, string> = {
+  exists: "An account already exists for that email. Try logging in instead.",
+  invalid: "Enter a valid email and a password with at least 8 characters.",
+  math: "Please solve the math puzzle and try again.",
+  "rate-limit": "Too many attempts. Please try again later.",
+  server:
+    "We could not create your account right now. Please try again in a moment.",
+};
+
+export default async function SignupPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string; rid?: string }>;
+}) {
   const session = await auth();
+  const { error, rid } = await searchParams;
+  const errorMessage = error ? errorMessages[error] ?? errorMessages.server : "";
+  const challenge = await createMathChallenge("signup");
 
   if (session?.user) {
     redirect("/dashboard");
@@ -33,6 +53,17 @@ export default async function SignupPage() {
             </h2>
           </CardHeader>
           <CardContent>
+            {errorMessage ? (
+              <div className="mb-5 rounded-md border border-rose-200 bg-rose-50 p-4 text-sm leading-6 text-rose-950">
+                <p className="font-medium">Signup failed</p>
+                <p className="mt-1">{errorMessage}</p>
+                {rid ? (
+                  <p className="mt-2 font-mono text-xs text-rose-800">
+                    Reference: {rid}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
             <form action={signupAction} className="space-y-5">
               <div className="grid gap-4 sm:grid-cols-2">
                 <TextField label="First name" name="firstName" />
@@ -43,6 +74,7 @@ export default async function SignupPage() {
                 <TextField label="State" name="state" />
                 <TextField label="Password" name="password" type="password" />
               </div>
+              <MathChallengeFields challenge={challenge} />
               <div>
                 <p className="text-sm font-medium text-stone-950">Account roles</p>
                 <div className="mt-3 grid gap-3 sm:grid-cols-2">

@@ -1,6 +1,8 @@
 import { HostProfile } from "@/components/host-profile/host-profile";
 import { SiteHeader } from "@/components/layout/site-header";
 
+export const dynamic = "force-dynamic";
+
 export default async function HostProfilePage({
   params,
 }: {

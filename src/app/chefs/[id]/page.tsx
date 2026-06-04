@@ -5,7 +5,12 @@ import { ChefReputationPanel } from "@/components/reputation/chef-reputation-pan
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { featuredEvents, getChef } from "@/lib/mock-data";
+import {
+  getChefDirectoryProfile,
+  getMarketplaceEvents,
+} from "@/lib/db-marketplace";
+
+export const dynamic = "force-dynamic";
 
 export default async function ChefDetailPage({
   params,
@@ -13,13 +18,15 @@ export default async function ChefDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const chef = getChef(id);
+  const chef = await getChefDirectoryProfile(id);
 
   if (!chef) {
     notFound();
   }
 
-  const chefEvents = featuredEvents.filter((event) => event.chefId === chef.id);
+  const chefEvents = (await getMarketplaceEvents()).filter(
+    (event) => event.chefUserId === chef.id || event.chefId === chef.profileId,
+  );
 
   return (
     <main className="min-h-screen bg-stone-50">
@@ -36,7 +43,9 @@ export default async function ChefDetailPage({
               <p className="mt-5 leading-7 text-stone-700">{chef.bio}</p>
               <div className="mt-6 grid grid-cols-3 gap-3 text-sm">
                 <div className="rounded-md border border-stone-200 p-3">
-                  <p className="text-lg font-semibold">{chef.rating}</p>
+                  <p className="text-lg font-semibold">
+                    {chef.averageRating.toFixed(1)}
+                  </p>
                   <p className="text-stone-500">Rating</p>
                 </div>
                 <div className="rounded-md border border-stone-200 p-3">
@@ -46,9 +55,7 @@ export default async function ChefDetailPage({
                   <p className="text-stone-500">Events</p>
                 </div>
                 <div className="rounded-md border border-stone-200 p-3">
-                  <p className="text-lg font-semibold">
-                    {chef.priceRange}
-                  </p>
+                  <p className="text-lg font-semibold">{chef.priceRange}</p>
                   <p className="text-stone-500">Price range</p>
                 </div>
               </div>
@@ -71,12 +78,7 @@ export default async function ChefDetailPage({
               </CardContent>
             </Card>
 
-            <ChefReputationPanel
-              chefId={chef.id}
-              fallbackCompletedEvents={chef.completedEvents}
-              fallbackDishes={chef.signatureDishes}
-              fallbackRating={chef.rating}
-            />
+            <ChefReputationPanel userId={chef.id} />
 
             <Card>
               <CardHeader>
@@ -85,7 +87,7 @@ export default async function ChefDetailPage({
                 </h2>
               </CardHeader>
               <CardContent className="grid gap-3 sm:grid-cols-3">
-                {chef.signatureDishes.map((dish) => (
+                {chef.topDishes.map((dish) => (
                   <div
                     key={dish}
                     className="rounded-md border border-stone-200 p-4 text-sm font-medium text-stone-900"

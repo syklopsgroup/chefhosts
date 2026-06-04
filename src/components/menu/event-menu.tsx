@@ -1,22 +1,16 @@
-"use client";
-
-import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { getEventDishes, type EventDish } from "@/lib/event-dishes";
+import { getDbEventDishes, type DbDish } from "@/lib/db-marketplace";
 
-export function EventMenu({ eventId, title = "Event menu" }: { eventId: string; title?: string }) {
-  const [dishes, setDishes] = useState<EventDish[]>([]);
-
-  useEffect(() => {
-    const refreshDishes = () => setDishes(getEventDishes(eventId));
-
-    refreshDishes();
-    window.addEventListener("chefhosts:event-dishes", refreshDishes);
-
-    return () => window.removeEventListener("chefhosts:event-dishes", refreshDishes);
-  }, [eventId]);
+export async function EventMenu({
+  eventId,
+  title = "Event menu",
+}: {
+  eventId: string;
+  title?: string;
+}) {
+  const dishes = await getDbEventDishes(eventId);
 
   return (
     <Card>
@@ -40,7 +34,7 @@ export function EventMenu({ eventId, title = "Event menu" }: { eventId: string; 
   );
 }
 
-export function DishCard({ dish }: { dish: EventDish }) {
+export function DishCard({ dish }: { dish: DbDish }) {
   return (
     <div className="grid gap-3 rounded-md border border-stone-200 p-3 sm:grid-cols-[7rem_1fr]">
       <div className="flex aspect-square items-center justify-center rounded-md bg-stone-100 px-3 text-center text-xs font-medium text-stone-500">

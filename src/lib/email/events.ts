@@ -20,6 +20,16 @@ export const emailEvents = {
   accountCreated(input: EventInput) {
     sendNotification(input.email, accountCreatedTemplate(toAppUrl(input.actionUrl)));
   },
+  verifyAccount(input: EventInput) {
+    sendNotification(
+      input.email,
+      createEmailTemplate({
+        actionUrl: toAppUrl(input.actionUrl),
+        body: "Confirm your email address to create events, submit chef interests, send invites, and rate events.",
+        title: "Verify your ChefHosts account",
+      }),
+    );
+  },
   roleAdded(input: EventInput) {
     sendNotification(
       input.email,
@@ -225,6 +235,7 @@ function toAppUrl(path?: string) {
 
   const baseUrl =
     process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") ||
+    process.env.AUTH_URL?.replace(/\/$/, "") ||
     "http://localhost:3000";
 
   return `${baseUrl}${path.startsWith("/") ? "" : "/"}${path}`;

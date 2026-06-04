@@ -9,6 +9,24 @@ export async function requireUser() {
     redirect("/login");
   }
 
+  if (session.user.status === "SUSPENDED") {
+    redirect("/login?error=suspended");
+  }
+
+  if (session.user.status === "DELETED") {
+    redirect("/login?error=deleted");
+  }
+
+  return session;
+}
+
+export async function requireVerifiedUser(redirectTo: string) {
+  const session = await requireUser();
+
+  if (!session.user.emailVerified) {
+    redirect(`${redirectTo}${redirectTo.includes("?") ? "&" : "?"}error=verify-email-required`);
+  }
+
   return session;
 }
 

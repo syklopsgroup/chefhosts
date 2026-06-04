@@ -1,7 +1,12 @@
 import { ChefDirectory } from "@/components/chef/chef-directory";
 import { SiteHeader } from "@/components/layout/site-header";
+import { getChefDirectoryProfiles } from "@/lib/db-marketplace";
 
-export default function ChefsPage() {
+export const dynamic = "force-dynamic";
+
+export default async function ChefsPage() {
+  const chefs = await getChefDirectoryProfiles();
+
   return (
     <main className="min-h-screen bg-stone-50">
       <SiteHeader />
@@ -13,7 +18,7 @@ export default function ChefsPage() {
           Browse chef profiles by region, cuisine specialties, reputation, top
           dishes, and price range before inviting someone into an event.
         </p>
-        <ChefDirectory />
+        <ChefDirectory chefs={chefs} />
       </section>
     </main>
   );

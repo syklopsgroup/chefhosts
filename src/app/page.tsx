@@ -4,9 +4,26 @@ import { EventCard } from "@/components/marketplace/event-card";
 import { RoleSwitcher } from "@/components/marketplace/role-switcher";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { dashboardStats, featuredEvents } from "@/lib/mock-data";
+import { getFeaturedMarketplaceEvents } from "@/lib/db-marketplace";
+import { prisma } from "@/lib/prisma";
 
-export default function Home() {
+export const dynamic = "force-dynamic";
+
+export default async function Home() {
+  const [featuredEvents, userCount, chefCount, completedCount] =
+    await Promise.all([
+      getFeaturedMarketplaceEvents(3),
+      prisma.user.count(),
+      prisma.chefProfile.count(),
+      prisma.event.count({ where: { status: "COMPLETED" } }),
+    ]);
+  const dashboardStats = [
+    { label: "Members", value: userCount },
+    { label: "Chefs", value: chefCount },
+    { label: "Completed", value: completedCount },
+  ];
+  const heroEvent = featuredEvents[0];
+
   return (
     <main className="min-h-screen bg-stone-50">
       <SiteHeader />
@@ -28,7 +45,7 @@ export default function Home() {
               <Link href="/events">Browse events</Link>
             </Button>
             <Button asChild variant="outline">
-              <Link href="/events/new">Create a mock listing</Link>
+              <Link href="/events/new">Create a listing</Link>
             </Button>
           </div>
         </div>
@@ -39,10 +56,12 @@ export default function Home() {
                 Tonight&apos;s featured table
               </p>
               <h2 className="mt-12 text-2xl font-semibold text-stone-950">
-                Greenpoint Seafood Counter
+                {heroEvent?.title ?? "ChefHosts private table"}
               </h2>
               <p className="mt-2 text-sm text-stone-700">
-                6 seats · Coastal Japanese · Mock payment authorized
+                {heroEvent
+                  ? `${heroEvent.guestCount} seats · ${heroEvent.cuisine} · ${heroEvent.status}`
+                  : "Host events, chef reputation, anonymous ratings"}
               </p>
             </div>
             <div className="grid grid-cols-3 gap-3">
@@ -81,7 +100,7 @@ export default function Home() {
               Featured events
             </h2>
             <p className="mt-2 text-sm text-stone-600">
-              Mock seed data wired for the first marketplace views.
+              Database-backed events from the ChefHosts marketplace.
             </p>
           </div>
         </div>

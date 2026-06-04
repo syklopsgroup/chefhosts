@@ -18,17 +18,20 @@ events.
 - Anonymous guest dish and chef ratings
 - Chef-to-host ratings after completion
 - Host profile reputation summaries
-- Admin dashboard with mock tables
+- Admin dashboard with PostgreSQL-backed tables
 - Auth.js email/password auth with optional Google OAuth
 - Provider-based email notifications with console, Mailpit, or Resend
-- Prisma schema ready for PostgreSQL
+- Prisma/PostgreSQL marketplace persistence
 
-## Mock-Only Boundaries
+## Persistence Boundaries
 
-The UI currently uses browser local storage plus seed data from `src/lib`.
+The core marketplace experience is backed by PostgreSQL through Prisma:
+users, roles, profiles, events, interests, deals, dishes, invites, event
+guests, ratings, and reputation summaries.
 
-There are no real payments, payouts, or moderation actions wired into the UI
-yet. Stripe Connect TODOs live in `prisma/schema.prisma`.
+There are no real payments, payouts, or moderation actions wired yet. Payment
+and payout fields remain mock database statuses. Stripe Connect TODOs live in
+`prisma/schema.prisma`.
 
 Stripe Connect is intentionally not installed or integrated. Future work should
 replace mock payment statuses only after implementing chef onboarding, host
@@ -43,6 +46,9 @@ handling.
 - Tailwind CSS 4
 - Prisma 6 with PostgreSQL datasource
 - Local shadcn-style UI primitives
+
+ChefHosts currently pins Prisma CLI and Prisma Client to Prisma `6.x` for
+simpler Render deployment with `DATABASE_URL` in `prisma/schema.prisma`.
 
 ## Getting Started
 
@@ -60,16 +66,54 @@ npm run dev -- -p 3001
 
 ## Database
 
-Set `DATABASE_URL` before running Prisma commands:
+Local PostgreSQL with Docker:
 
 ```bash
-npm run db:generate
-npm run db:push
+docker run --name chefhosts-postgres \
+  -e POSTGRES_PASSWORD=postgres \
+  -e POSTGRES_DB=chefhosts \
+  -p 5432:5432 \
+  -d postgres:16
+```
+
+Set `DATABASE_URL`:
+
+```env
+DATABASE_URL="postgresql://postgres:postgres@localhost:5432/chefhosts?schema=public"
+```
+
+Run Prisma locally:
+
+```bash
+npx prisma generate
+npx prisma db push
 npm run db:seed
 ```
 
-The app can be explored without a database because the MVP screens are mock
-backed.
+For local migrations instead of `db push`:
+
+```bash
+npx prisma migrate dev
+```
+
+Render PostgreSQL setup:
+
+- Create a Render PostgreSQL database.
+- Copy the external database URL into `DATABASE_URL`.
+- Set `AUTH_SECRET`, `NEXT_PUBLIC_APP_URL`, and email provider variables.
+- Add deployment commands:
+
+```bash
+npx prisma generate
+npx prisma migrate deploy
+npm run build
+```
+
+Optional one-time seed command:
+
+```bash
+npm run db:seed
+```
 
 ## Authentication
 
@@ -81,7 +125,10 @@ Required for auth runtime:
 
 ```bash
 AUTH_SECRET="replace-with-a-long-random-secret"
+AUTH_URL="https://your-chefhosts-domain.example"
+AUTH_TRUST_HOST=true
 DATABASE_URL="postgresql://..."
+NEXT_PUBLIC_APP_URL="https://your-chefhosts-domain.example"
 ```
 
 Optional Google OAuth:
@@ -200,5 +247,5 @@ src/components/host/    Host dashboard, events, details
 src/components/menu/    Event dishes and menu management
 src/components/rating/  Guest rating and summaries
 src/components/ui/      Shared UI primitives
-src/lib/                Mock stores, seed data, utilities
+src/lib/                Prisma helpers, actions, email, utilities
 ```

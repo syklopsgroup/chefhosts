@@ -69,10 +69,21 @@ enum AttendanceStatus {
   NO_SHOW
 }
 
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
+  DELETED
+}
+
+enum RateLimitResult {
+  ALLOWED
+  BLOCKED
+}
+
 model User {
-  id                      String    @id @default(cuid())
+  id                      String        @id @default(cuid())
   name                    String?
-  email                   String?   @unique
+  email                   String?       @unique
   emailVerified           DateTime?
   image                   String?
   imageUrl                String?
@@ -83,28 +94,35 @@ model User {
   bio                     String?
   city                    String?
   state                   String?
-  cuisineSpecialties      String[]  @default([])
-  hostingInterests        String[]  @default([])
+  cuisineSpecialties      String[]      @default([])
+  hostingInterests        String[]      @default([])
   socialLinks             Json?
   notificationPreferences Json?
-  createdAt               DateTime  @default(now())
-  updatedAt               DateTime  @updatedAt
+  status                  AccountStatus @default(ACTIVE)
+  suspensionReason        String?
+  suspendedAt             DateTime?
+  deletedAt               DateTime?
+  createdAt               DateTime      @default(now())
+  updatedAt               DateTime      @updatedAt
 
-  roles                 UserRole[]
-  accounts              Account[]
-  sessions              Session[]
-  chefProfile           ChefProfile?
-  hostProfile           HostProfile?
-  eventInterests        EventInterest[]
-  guestDishRatings      GuestDishRating[]
-  guestChefRatings      GuestChefRating[]
-  chefHostRatingsGiven  ChefHostRating[]  @relation("ChefHostRatingsGiven")
-  chefHostRatingsTarget ChefHostRating[]  @relation("ChefHostRatingsTarget")
-  ownedEvents           Event[]           @relation("OwnedEvents")
-  sentEventInvites      EventInvite[]     @relation("SentEventInvites")
-  eventGuestAttendances EventGuest[]
-  sentMessages          Message[]         @relation("SentMessages")
-  receivedMessages      Message[]         @relation("ReceivedMessages")
+  roles                   UserRole[]
+  accounts                Account[]
+  sessions                Session[]
+  chefProfile             ChefProfile?
+  hostProfile             HostProfile?
+  eventInterests          EventInterest[]
+  guestDishRatings        GuestDishRating[]
+  guestChefRatings        GuestChefRating[]
+  chefHostRatingsGiven    ChefHostRating[]         @relation("ChefHostRatingsGiven")
+  chefHostRatingsTarget   ChefHostRating[]         @relation("ChefHostRatingsTarget")
+  ownedEvents             Event[]                  @relation("OwnedEvents")
+  sentEventInvites        EventInvite[]            @relation("SentEventInvites")
+  eventGuestAttendances   EventGuest[]
+  sentMessages            Message[]                @relation("SentMessages")
+  receivedMessages        Message[]                @relation("ReceivedMessages")
+  emailVerificationTokens EmailVerificationToken[]
+  rateLimitEvents         RateLimitEvent[]
+  adminAuditLogs          AdminAuditLog[]          @relation("AdminAuditActor")
 }
 
 model Account {
@@ -141,6 +159,64 @@ model VerificationToken {
   expires    DateTime
 
   @@unique([identifier, token])
+}
+
+model EmailVerificationToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model RateLimitEvent {
+  id        String          @id @default(cuid())
+  key       String
+  action    String
+  result    RateLimitResult @default(ALLOWED)
+  userId    String?
+  ipAddress String?
+  createdAt DateTime        @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([key, action, createdAt])
+  @@index([userId])
+}
+
+model MathChallenge {
+  id        String    @id @default(cuid())
+  action    String
+  answer    Int
+  prompt    String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([action])
+  @@index([expiresAt])
+}
+
+model AdminAuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String
+  targetId   String?
+  targetType String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation("AdminAuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId])
+  @@index([action])
+  @@index([createdAt])
 }
 
 model UserRole {
@@ -276,20 +352,23 @@ model EventInvite {
 }
 
 model EventGuest {
-  id               String           @id @default(cuid())
-  eventId          String
-  userId           String?
-  guestName        String?
-  guestEmail       String?
-  inviteId         String?
-  attendanceStatus AttendanceStatus @default(INVITED)
-  hasRated         Boolean          @default(false)
-  createdAt        DateTime         @default(now())
-  updatedAt        DateTime         @updatedAt
+  id                String           @id @default(cuid())
+  eventId           String
+  userId            String?
+  guestName         String?
+  guestEmail        String?
+  inviteId          String?
+  attendanceStatus  AttendanceStatus @default(INVITED)
+  hasRated          Boolean          @default(false)
+  ratingSubmittedAt DateTime?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
 
-  event  Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  user   User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
-  invite EventInvite? @relation(fields: [inviteId], references: [id], onDelete: SetNull)
+  event            Event             @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user             User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+  invite           EventInvite?      @relation(fields: [inviteId], references: [id], onDelete: SetNull)
+  guestDishRatings GuestDishRating[]
+  guestChefRatings GuestChefRating[]
 
   @@index([eventId])
   @@index([userId])
@@ -381,6 +460,7 @@ model Dish {
 model GuestDishRating {
   id           String   @id @default(cuid())
   guestId      String?
+  eventGuestId String?
   dishId       String
   eventId      String?
   rating       Int
@@ -392,11 +472,13 @@ model GuestDishRating {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  guest User?  @relation(fields: [guestId], references: [id], onDelete: SetNull)
-  dish  Dish   @relation(fields: [dishId], references: [id], onDelete: Cascade)
-  event Event? @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  guest      User?       @relation(fields: [guestId], references: [id], onDelete: SetNull)
+  eventGuest EventGuest? @relation(fields: [eventGuestId], references: [id], onDelete: SetNull)
+  dish       Dish        @relation(fields: [dishId], references: [id], onDelete: Cascade)
+  event      Event?      @relation(fields: [eventId], references: [id], onDelete: SetNull)
 
   @@index([guestId])
+  @@index([eventGuestId])
   @@index([dishId])
   @@index([eventId])
 }
@@ -404,6 +486,7 @@ model GuestDishRating {
 model GuestChefRating {
   id                String   @id @default(cuid())
   guestId           String?
+  eventGuestId      String?
   chefProfileId     String
   eventId           String?
   rating            Int
@@ -416,10 +499,12 @@ model GuestChefRating {
   updatedAt         DateTime @updatedAt
 
   guest       User?       @relation(fields: [guestId], references: [id], onDelete: SetNull)
+  eventGuest  EventGuest? @relation(fields: [eventGuestId], references: [id], onDelete: SetNull)
   chefProfile ChefProfile @relation(fields: [chefProfileId], references: [id], onDelete: Cascade)
   event       Event?      @relation(fields: [eventId], references: [id], onDelete: SetNull)
 
   @@index([guestId])
+  @@index([eventGuestId])
   @@index([chefProfileId])
   @@index([eventId])
 }

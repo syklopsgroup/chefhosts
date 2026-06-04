@@ -4,11 +4,11 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import type { HostEvent } from "@/lib/host-events";
+import type { DbEventCard } from "@/lib/db-marketplace";
 import { cn, formatCurrency } from "@/lib/utils";
 
 type HostEventCardProps = {
-  event: HostEvent;
+  event: DbEventCard;
   context?: "host" | "chef";
 };
 

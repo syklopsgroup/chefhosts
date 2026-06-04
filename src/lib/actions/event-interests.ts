@@ -2,12 +2,13 @@
 
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { requireUser } from "@/lib/authz";
+import { requireVerifiedUser } from "@/lib/authz";
 import { emailEvents } from "@/lib/email/events";
 import { canSubmitInterest } from "@/lib/permissions";
+import { checkRateLimit, verifyMathChallenge } from "@/lib/security";
 
 export async function submitChefInterestAction(formData: FormData) {
-  const session = await requireUser();
+  const session = await requireVerifiedUser(`/events/${String(formData.get("eventId") ?? "")}`);
   const eventId = String(formData.get("eventId") ?? "");
   const proposedMenu = String(formData.get("proposedMenu") ?? "");
   const estimatedPrice = String(formData.get("estimatedPrice") ?? "");
@@ -17,6 +18,28 @@ export async function submitChefInterestAction(formData: FormData) {
 
   if (!eventId || !proposedMenu || !estimatedPrice) {
     redirect(`/events/${eventId || ""}?error=interest-required`);
+  }
+
+  const puzzleOk = await verifyMathChallenge({
+    action: "chef-interest",
+    answer: formData.get("mathAnswer"),
+    challengeId: formData.get("mathChallengeId"),
+  });
+
+  if (!puzzleOk) {
+    redirect(`/events/${eventId}?error=math`);
+  }
+
+  const rateLimit = await checkRateLimit({
+    action: "chef-interest",
+    key: `user:${session.user.id}`,
+    limit: 20,
+    userId: session.user.id,
+    windowSeconds: 24 * 60 * 60,
+  });
+
+  if (!rateLimit.allowed) {
+    redirect(`/events/${eventId}?error=rate-limit`);
   }
 
   const event = await prisma.event.findUnique({

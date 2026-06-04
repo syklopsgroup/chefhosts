@@ -1,7 +1,5 @@
-"use client";
-
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { updateDealStatusAction } from "@/lib/actions/deals";
 import { ChefHostRatingForm } from "@/components/host-rating/chef-host-rating-form";
 import { DishManager } from "@/components/menu/dish-manager";
 import { EventMenu } from "@/components/menu/event-menu";
@@ -9,13 +7,7 @@ import { RatingLinkCard } from "@/components/rating/rating-link-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { getHostEvent } from "@/lib/host-events";
-import {
-  getNegotiationDeal,
-  updateDealStatus,
-  type MockDealStatus,
-  type NegotiationDeal,
-} from "@/lib/mock-deals";
+import { getDbDeal, getDbEvent } from "@/lib/db-marketplace";
 import {
   canManageEventDishes,
   canSendGuestInvites,
@@ -23,28 +15,15 @@ import {
   type PermissionUser,
 } from "@/lib/permissions";
 
-export function DealNegotiation({
+export async function DealNegotiation({
   dealId,
   user,
 }: {
   dealId: string;
   user: PermissionUser;
 }) {
-  const [deal, setDeal] = useState<NegotiationDeal | undefined>();
-  const event = deal ? getHostEvent(deal.eventId) : undefined;
-
-  useEffect(() => {
-    const refreshDeal = () => setDeal(getNegotiationDeal(dealId));
-
-    refreshDeal();
-    window.addEventListener("chefhosts:deals", refreshDeal);
-
-    return () => window.removeEventListener("chefhosts:deals", refreshDeal);
-  }, [dealId]);
-
-  function applyStatus(status: MockDealStatus) {
-    setDeal(updateDealStatus(dealId, status));
-  }
+  const deal = await getDbDeal(dealId);
+  const event = deal ? await getDbEvent(deal.eventId) : undefined;
 
   if (!deal) {
     return (
@@ -56,8 +35,8 @@ export function DealNegotiation({
               Deal unavailable
             </h1>
             <p className="mt-3 text-stone-600">
-              This mock deal has not been created yet. Accept a chef interest
-              from an event page to start negotiation.
+              This database deal has not been created yet. Accept a chef
+              interest from an event page to start negotiation.
             </p>
             <Button asChild className="mt-6">
               <Link href="/events">Browse events</Link>
@@ -123,32 +102,26 @@ export function DealNegotiation({
             </p>
           </CardHeader>
           <CardContent className="space-y-3">
-            <Button
-              className="w-full"
+            <StatusButton
+              dealId={deal.id}
               disabled={deal.status === "AGREED"}
-              onClick={() => applyStatus("AGREED")}
-              type="button"
-            >
-              Agree Deal
-            </Button>
-            <Button
-              className="w-full"
+              label="Agree Deal"
+              status="AGREED"
+            />
+            <StatusButton
+              dealId={deal.id}
               disabled={deal.status === "COMPLETED"}
-              onClick={() => applyStatus("COMPLETED")}
-              type="button"
+              label="Mark Event Completed"
+              status="COMPLETED"
               variant="outline"
-            >
-              Mark Event Completed
-            </Button>
-            <Button
-              className="w-full"
+            />
+            <StatusButton
+              dealId={deal.id}
               disabled={deal.status === "CANCELLED"}
-              onClick={() => applyStatus("CANCELLED")}
-              type="button"
+              label="Cancel Deal"
+              status="CANCELLED"
               variant="ghost"
-            >
-              Cancel Deal
-            </Button>
+            />
           </CardContent>
         </Card>
 
@@ -165,7 +138,7 @@ export function DealNegotiation({
               value={deal.eventTitle}
             />
             <DetailItem
-              href={`/hosts/${deal.hostId || "host_current"}`}
+              href={`/hosts/${deal.hostUserId ?? deal.hostId}`}
               label="Host"
               value={deal.host}
             />
@@ -252,6 +225,30 @@ export function DealNegotiation({
   );
 }
 
+function StatusButton({
+  dealId,
+  disabled,
+  label,
+  status,
+  variant,
+}: {
+  dealId: string;
+  disabled: boolean;
+  label: string;
+  status: string;
+  variant?: "outline" | "ghost";
+}) {
+  return (
+    <form action={updateDealStatusAction}>
+      <input name="dealId" type="hidden" value={dealId} />
+      <input name="status" type="hidden" value={status} />
+      <Button className="w-full" disabled={disabled} type="submit" variant={variant}>
+        {label}
+      </Button>
+    </form>
+  );
+}
+
 function DetailItem({
   href,
   label,
@@ -265,7 +262,10 @@ function DetailItem({
     <div className="rounded-md border border-stone-200 p-3 text-sm">
       <p className="text-stone-500">{label}</p>
       {href ? (
-        <Link className="mt-1 block font-medium text-stone-950 hover:text-emerald-700" href={href}>
+        <Link
+          className="mt-1 block font-medium text-stone-950 hover:text-emerald-700"
+          href={href}
+        >
           {value}
         </Link>
       ) : (

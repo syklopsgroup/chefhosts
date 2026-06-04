@@ -1,30 +1,16 @@
-"use client";
-
-import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { getEventRatingSummary } from "@/lib/guest-ratings";
-import { getAnonymousEventComments } from "@/lib/reputation";
+import {
+  getAnonymousEventComments,
+  getEventRatingSummary,
+} from "@/lib/db-marketplace";
 
-export function EventRatingSummary({ eventId }: { eventId: string }) {
-  const [summary, setSummary] = useState(() => getEventRatingSummary(eventId));
-  const [comments, setComments] = useState(() =>
+export async function EventRatingSummary({ eventId }: { eventId: string }) {
+  const [summary, comments] = await Promise.all([
+    getEventRatingSummary(eventId),
     getAnonymousEventComments(eventId),
-  );
-
-  useEffect(() => {
-    const refreshSummary = () => {
-      setSummary(getEventRatingSummary(eventId));
-      setComments(getAnonymousEventComments(eventId));
-    };
-
-    refreshSummary();
-    window.addEventListener("chefhosts:guest-ratings", refreshSummary);
-
-    return () =>
-      window.removeEventListener("chefhosts:guest-ratings", refreshSummary);
-  }, [eventId]);
+  ]);
 
   return (
     <Card>
@@ -64,15 +50,13 @@ export function EventRatingSummary({ eventId }: { eventId: string }) {
             <p className="font-medium text-stone-950">
               Anonymous guest comments
             </p>
-            {comments.slice(0, 4).map((comment) => (
+            {comments.slice(0, 4).map((comment, index) => (
               <div
                 className="rounded-md bg-stone-50 p-3 text-stone-700"
-                key={comment.id}
+                key={`${comment}-${index}`}
               >
-                <Badge className="mb-2 bg-white">
-                  {comment.kind === "DISH" ? comment.dishName : "Chef"}
-                </Badge>
-                <p>{comment.comment}</p>
+                <Badge className="mb-2 bg-white">Anonymous</Badge>
+                <p>{comment}</p>
               </div>
             ))}
           </div>

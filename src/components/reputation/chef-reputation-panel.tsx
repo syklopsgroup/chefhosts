@@ -1,44 +1,9 @@
-"use client";
-
-import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { getChefReputation } from "@/lib/reputation";
+import { getChefReputation } from "@/lib/db-marketplace";
 
-type ChefReputation = ReturnType<typeof getChefReputation>;
-
-export function ChefReputationPanel({
-  chefId,
-  fallbackCompletedEvents,
-  fallbackDishes,
-  fallbackRating,
-}: {
-  chefId: string;
-  fallbackCompletedEvents: number;
-  fallbackDishes: string[];
-  fallbackRating: number;
-}) {
-  const [reputation, setReputation] = useState<ChefReputation>(() =>
-    getChefReputation(chefId),
-  );
-
-  useEffect(() => {
-    const refresh = () => setReputation(getChefReputation(chefId));
-
-    refresh();
-    window.addEventListener("chefhosts:guest-ratings", refresh);
-    window.addEventListener("chefhosts:deals", refresh);
-
-    return () => {
-      window.removeEventListener("chefhosts:guest-ratings", refresh);
-      window.removeEventListener("chefhosts:deals", refresh);
-    };
-  }, [chefId]);
-
-  const topDishes =
-    reputation.topDishes.length > 0
-      ? reputation.topDishes.map((dish) => dish.name)
-      : fallbackDishes;
+export async function ChefReputationPanel({ userId }: { userId: string }) {
+  const reputation = await getChefReputation(userId);
 
   return (
     <Card>
@@ -49,40 +14,32 @@ export function ChefReputationPanel({
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-3">
+          <Metric label="Overall chef score" value={reputation.overallChefScore} />
+          <Metric label="Average dish score" value={reputation.averageDishScore} />
           <Metric
-            label="Overall chef score"
-            value={reputation.overallChefScore || fallbackRating}
-          />
-          <Metric
-            label="Average dish score"
-            value={reputation.averageDishScore}
-          />
-          <Metric
-            label="Completed chef events"
-            value={
-              reputation.completedChefEvents || fallbackCompletedEvents
-            }
             decimals={0}
+            label="Completed chef events"
+            value={reputation.completedChefEvents}
           />
         </div>
         <div className="flex flex-wrap gap-2">
-          {topDishes.map((dish) => (
-            <Badge className="bg-white" key={dish}>
-              {dish}
+          {reputation.topDishes.map((dish) => (
+            <Badge className="bg-white" key={dish.name}>
+              {dish.name}
             </Badge>
           ))}
         </div>
-        {reputation.anonymousGuestComments.length > 0 ? (
+        {reputation.comments.length > 0 ? (
           <div className="space-y-2">
             <p className="text-sm font-medium text-stone-950">
               Anonymous guest comments
             </p>
-            {reputation.anonymousGuestComments.slice(0, 3).map((comment) => (
+            {reputation.comments.slice(0, 3).map((comment, index) => (
               <p
                 className="rounded-md bg-stone-50 p-3 text-sm leading-6 text-stone-700"
-                key={comment.id}
+                key={`${comment}-${index}`}
               >
-                {comment.comment}
+                {comment}
               </p>
             ))}
           </div>

@@ -5,6 +5,7 @@ import type { NextAuthConfig } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
 import { prisma } from "@/lib/prisma";
+import { checkRateLimit, getRateLimitIpKey, verifyMathChallenge } from "@/lib/security";
 
 const googleClientId = process.env.AUTH_GOOGLE_ID ?? process.env.GOOGLE_CLIENT_ID;
 const googleClientSecret =
@@ -15,6 +16,8 @@ const providers: NextAuthConfig["providers"] = [
     credentials: {
       email: { label: "Email", type: "email" },
       password: { label: "Password", type: "password" },
+      mathAnswer: { label: "Math answer", type: "text" },
+      mathChallengeId: { label: "Math challenge", type: "hidden" },
     },
     async authorize(credentials) {
       const email = String(credentials?.email ?? "").toLowerCase().trim();
@@ -24,12 +27,33 @@ const providers: NextAuthConfig["providers"] = [
         return null;
       }
 
+      const rateLimit = await checkRateLimit({
+        action: "login",
+        key: `${await getRateLimitIpKey("login")}:${email}`,
+        limit: 10,
+        windowSeconds: 15 * 60,
+      });
+
+      if (!rateLimit.allowed) {
+        return null;
+      }
+
+      const puzzleOk = await verifyMathChallenge({
+        action: "login",
+        answer: credentials?.mathAnswer as FormDataEntryValue | null,
+        challengeId: credentials?.mathChallengeId as FormDataEntryValue | null,
+      });
+
+      if (!puzzleOk) {
+        return null;
+      }
+
       const user = await prisma.user.findUnique({
         where: { email },
         include: { roles: true },
       });
 
-      if (!user?.passwordHash) {
+      if (!user?.passwordHash || user.status !== "ACTIVE") {
         return null;
       }
 
@@ -68,6 +92,9 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
   session: {
     strategy: "jwt",
   },
+  trustHost:
+    process.env.AUTH_TRUST_HOST === "true" ||
+    process.env.NODE_ENV !== "production",
   callbacks: {
     async signIn({ user }) {
       if (!user.email) {
@@ -78,6 +105,10 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
         where: { email: user.email },
         include: { roles: true },
       });
+
+      if (dbUser?.status !== "ACTIVE") {
+        return false;
+      }
 
       if (dbUser && dbUser.roles.length === 0) {
         await prisma.userRole.create({
@@ -97,9 +128,11 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
         token.id = user.id;
       }
 
-      if (email) {
-        const dbUser = await prisma.user.findUnique({
-          where: { email },
+      const tokenUserId = typeof token.id === "string" ? token.id : null;
+
+      if (email || tokenUserId) {
+        const dbUser = await prisma.user.findFirst({
+          where: tokenUserId ? { id: tokenUserId } : { email },
           include: { roles: true },
         });
 
@@ -109,6 +142,8 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
           token.displayName =
             dbUser.displayName ?? dbUser.name ?? dbUser.email ?? "";
           token.image = dbUser.image ?? dbUser.imageUrl ?? token.picture ?? "";
+          token.emailVerified = dbUser.emailVerified?.toISOString() ?? null;
+          token.status = dbUser.status;
         }
       }
 
@@ -122,6 +157,8 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
           : [];
         session.user.displayName = String(token.displayName ?? session.user.name ?? "");
         session.user.image = String(token.image ?? session.user.image ?? "");
+        session.user.emailVerified = token.emailVerified ? new Date(String(token.emailVerified)) : null;
+        session.user.status = String(token.status ?? "ACTIVE");
       }
 
       return session;

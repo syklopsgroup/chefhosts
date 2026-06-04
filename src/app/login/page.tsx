@@ -5,9 +5,17 @@ import { LoginForm } from "@/components/auth/login-form";
 import { SiteHeader } from "@/components/layout/site-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { createMathChallenge } from "@/lib/security";
 
-export default async function LoginPage() {
+export const dynamic = "force-dynamic";
+
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
   const session = await auth();
+  const { error } = await searchParams;
 
   if (session?.user) {
     redirect("/dashboard");
@@ -17,6 +25,7 @@ export default async function LoginPage() {
     (process.env.AUTH_GOOGLE_ID ?? process.env.GOOGLE_CLIENT_ID) &&
       (process.env.AUTH_GOOGLE_SECRET ?? process.env.GOOGLE_CLIENT_SECRET),
   );
+  const challenge = await createMathChallenge("login");
 
   return (
     <main className="min-h-screen bg-stone-50">
@@ -36,7 +45,13 @@ export default async function LoginPage() {
             </h2>
           </CardHeader>
           <CardContent>
-            <LoginForm googleEnabled={googleEnabled} />
+            {error === "suspended" ? (
+              <div className="mb-4 rounded-md border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900">
+                This account is suspended. Contact ChefHosts support if this
+                looks wrong.
+              </div>
+            ) : null}
+            <LoginForm challenge={challenge} googleEnabled={googleEnabled} />
             <div className="mt-5 flex justify-between gap-4 text-sm">
               <Link className="text-stone-600 hover:text-stone-950" href="/forgot-password">
                 Forgot password?

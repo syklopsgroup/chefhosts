@@ -1,11 +1,9 @@
-"use client";
-
 import { Badge } from "@/components/ui/badge";
 import { HostEventCard } from "@/components/host/host-event-card";
-import { useHostEvents } from "@/components/host/use-host-events";
+import type { DbEventCard } from "@/lib/db-marketplace";
 
-export function OpenEventsList() {
-  const openEvents = useHostEvents().filter((event) => event.status === "OPEN");
+export function OpenEventsList({ events }: { events: DbEventCard[] }) {
+  const openEvents = events.filter((event) => event.status === "OPEN");
 
   return (
     <>

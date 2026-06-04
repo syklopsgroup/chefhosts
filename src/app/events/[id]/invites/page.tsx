@@ -2,6 +2,8 @@ import { EventInviteDashboard } from "@/components/invites/event-invite-dashboar
 import { SiteHeader } from "@/components/layout/site-header";
 import { requireUser } from "@/lib/authz";
 
+export const dynamic = "force-dynamic";
+
 export default async function EventInvitesPage({
   params,
 }: {

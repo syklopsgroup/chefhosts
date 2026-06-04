@@ -1,6 +1,26 @@
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { roleModes } from "@/lib/mock-data";
+
+const roleModes = [
+  {
+    role: "HOST",
+    title: "Create private dining opportunities",
+    description:
+      "Every registered account can host events, invite guests, and manage event reputation.",
+  },
+  {
+    role: "CHEF",
+    title: "Cook and build reputation",
+    description:
+      "Enable Chef when you want to apply to host-created events or run chef-hosted dining.",
+  },
+  {
+    role: "ATTENDING",
+    title: "Attend through invitations",
+    description:
+      "Guest participation is event attendance, not an account role. Ratings stay anonymous.",
+  },
+];
 
 export function RoleSwitcher() {
   return (

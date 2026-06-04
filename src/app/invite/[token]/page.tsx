@@ -2,6 +2,8 @@ import { auth } from "@/auth";
 import { InviteResponsePage } from "@/components/invites/invite-response-page";
 import { SiteHeader } from "@/components/layout/site-header";
 
+export const dynamic = "force-dynamic";
+
 export default async function InvitePage({
   params,
 }: {

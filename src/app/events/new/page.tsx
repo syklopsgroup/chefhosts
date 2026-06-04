@@ -2,9 +2,18 @@ import { EventForm } from "@/components/host/event-form";
 import { SiteHeader } from "@/components/layout/site-header";
 import { Badge } from "@/components/ui/badge";
 import { requireUser } from "@/lib/authz";
+import { createMathChallenge } from "@/lib/security";
 
-export default async function NewEventPage() {
+export const dynamic = "force-dynamic";
+
+export default async function NewEventPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
   const session = await requireUser();
+  const { error } = await searchParams;
+  const challenge = await createMathChallenge("create-event");
 
   return (
     <main className="min-h-screen bg-stone-50">
@@ -19,8 +28,29 @@ export default async function NewEventPage() {
           Created events are saved locally with status OPEN so chefs can see
           them immediately.
         </p>
-        <EventForm user={session.user} />
+        {error ? (
+          <div className="mt-6 rounded-md border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950">
+            {getEventErrorMessage(error)}
+          </div>
+        ) : null}
+        <EventForm challenge={challenge} user={session.user} />
       </section>
     </main>
   );
+}
+
+function getEventErrorMessage(error: string) {
+  if (error === "verify-email-required") {
+    return "Please verify your email before using this feature.";
+  }
+
+  if (error === "rate-limit") {
+    return "Too many attempts. Please try again later.";
+  }
+
+  if (error === "math") {
+    return "Please solve the math puzzle and try again.";
+  }
+
+  return "We could not create that event. Please check the form and try again.";
 }

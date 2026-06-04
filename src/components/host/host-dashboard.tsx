@@ -5,9 +5,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { HostEventCard } from "@/components/host/host-event-card";
-import { useHostEvents } from "@/components/host/use-host-events";
 import { EmptyState } from "@/components/ui/empty-state";
-import { getAllEventGuests } from "@/lib/event-invites";
+import type { DbEventCard } from "@/lib/db-marketplace";
 import {
   canEditEvent,
   getMarketplaceActor,
@@ -16,22 +15,20 @@ import {
   type PermissionUser,
 } from "@/lib/permissions";
 
-export function HostDashboard({ user }: { user: PermissionUser }) {
-  const allEvents = useHostEvents();
+export function HostDashboard({
+  attendingEvents,
+  events: allEvents,
+  user,
+}: {
+  attendingEvents: DbEventCard[];
+  events: DbEventCard[];
+  user: PermissionUser;
+}) {
   const actor = getMarketplaceActor(user);
   const events = allEvents.filter((event) => canEditEvent(user, event));
   const chefEvents = hasRole(user, "CHEF")
     ? allEvents.filter((event) => event.chefId && actor.chefIds.includes(event.chefId))
     : [];
-  const attendingEvents = getAllEventGuests()
-    .filter(
-      (guest) =>
-        guest.userId === user.id &&
-        (guest.attendanceStatus === "ACCEPTED" ||
-          guest.attendanceStatus === "ATTENDED"),
-    )
-    .map((guest) => allEvents.find((event) => event.id === guest.eventId))
-    .filter(Boolean);
   const openEvents = events.filter((event) => event.status === "OPEN");
   const negotiatingEvents = events.filter(
     (event) => event.status === "NEGOTIATING",
@@ -99,7 +96,7 @@ export function HostDashboard({ user }: { user: PermissionUser }) {
               className="mt-4"
               description={
                 isAdmin(user)
-                  ? "No host events have been created in the mock workspace yet."
+                  ? "No host events have been created yet."
                   : "Create a private dining opportunity to start matching with chefs."
               }
               title={isAdmin(user) ? "No events yet" : "No host events yet"}

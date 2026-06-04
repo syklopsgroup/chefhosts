@@ -3,9 +3,16 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { useState } from "react";
+import { MathChallengeFields, type MathChallengeView } from "@/components/security/math-challenge-fields";
 import { Button } from "@/components/ui/button";
 
-export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
+export function LoginForm({
+  challenge,
+  googleEnabled,
+}: {
+  challenge: MathChallengeView;
+  googleEnabled: boolean;
+}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get("callbackUrl") ?? "/dashboard";
@@ -18,6 +25,8 @@ export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
 
     const result = await signIn("credentials", {
       email: String(formData.get("email") ?? ""),
+      mathAnswer: String(formData.get("mathAnswer") ?? ""),
+      mathChallengeId: String(formData.get("mathChallengeId") ?? ""),
       password: String(formData.get("password") ?? ""),
       redirect: false,
     });
@@ -54,6 +63,7 @@ export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
             type="password"
           />
         </label>
+        <MathChallengeFields challenge={challenge} />
         {error ? <p className="text-sm text-rose-700">{error}</p> : null}
         <Button className="w-full" disabled={isPending} type="submit">
           {isPending ? "Signing in..." : "Login"}

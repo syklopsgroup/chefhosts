@@ -2,6 +2,8 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/authz";
 import {
   enableChefRoleAction,
+  deleteOwnAccountAction,
+  resendVerificationEmailAction,
   updateNotificationsAction,
   updatePasswordAction,
   updateProfileAction,
@@ -10,9 +12,18 @@ import { SiteHeader } from "@/components/layout/site-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { MathChallengeFields } from "@/components/security/math-challenge-fields";
+import { createMathChallenge } from "@/lib/security";
 
-export default async function SettingsPage() {
+export const dynamic = "force-dynamic";
+
+export default async function SettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string; updated?: string }>;
+}) {
   const session = await requireUser();
+  const { error } = await searchParams;
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
     include: { roles: true },
@@ -23,6 +34,7 @@ export default async function SettingsPage() {
   }
 
   const notifications = parseNotifications(user.notificationPreferences);
+  const resendChallenge = await createMathChallenge("resend-verification");
 
   return (
     <main className="min-h-screen bg-stone-50">
@@ -37,6 +49,36 @@ export default async function SettingsPage() {
         </p>
 
         <div className="mt-8 space-y-5">
+          {error === "verify-email-required" ? (
+            <div className="rounded-md border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950">
+              Please verify your email before using this feature.
+            </div>
+          ) : null}
+          <Card>
+            <CardHeader>
+              <h2 className="text-xl font-semibold text-stone-950">
+                Email verification
+              </h2>
+            </CardHeader>
+            <CardContent>
+              <Badge>{user.emailVerified ? "Verified" : "Unverified"}</Badge>
+              <p className="mt-3 text-sm leading-6 text-stone-600">
+                Verified email is required before creating events, submitting
+                chef interests, sending invites, rating events, or enabling a
+                chef profile.
+              </p>
+              {!user.emailVerified ? (
+                <form action={resendVerificationEmailAction} className="mt-4 space-y-4">
+                  <input name="email" type="hidden" value={user.email ?? ""} />
+                  <MathChallengeFields challenge={resendChallenge} />
+                  <Button type="submit" variant="outline">
+                    Resend verification email
+                  </Button>
+                </form>
+              ) : null}
+            </CardContent>
+          </Card>
+
           <Card>
             <CardHeader>
               <h2 className="text-xl font-semibold text-stone-950">
@@ -128,6 +170,25 @@ export default async function SettingsPage() {
                 <Checkbox checked={notifications.ratingSummaries} label="Rating summaries" name="ratingSummaries" />
                 <Checkbox checked={notifications.adminAlerts} label="Admin alerts placeholder" name="adminAlerts" />
                 <Button type="submit" variant="outline">Save notifications</Button>
+              </form>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <h2 className="text-xl font-semibold text-stone-950">
+                Delete account
+              </h2>
+            </CardHeader>
+            <CardContent>
+              <p className="mb-4 text-sm leading-6 text-stone-600">
+                This marks your account as deleted and anonymizes the login
+                email. Marketplace records remain for event history.
+              </p>
+              <form action={deleteOwnAccountAction}>
+                <Button type="submit" variant="outline">
+                  Delete my account
+                </Button>
               </form>
             </CardContent>
           </Card>

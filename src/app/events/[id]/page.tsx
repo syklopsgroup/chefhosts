@@ -2,6 +2,8 @@ import { EventDetail } from "@/components/host/event-detail";
 import { SiteHeader } from "@/components/layout/site-header";
 import { auth } from "@/auth";
 
+export const dynamic = "force-dynamic";
+
 export default async function EventDetailPage({
   params,
 }: {

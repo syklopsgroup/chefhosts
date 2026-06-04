@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import type { ChefHostEvent } from "@/lib/mock-data";
+import type { DbEventCard } from "@/lib/db-marketplace";
 import { cn, formatCurrency } from "@/lib/utils";
 
-export function EventCard({ event }: { event: ChefHostEvent }) {
+export function EventCard({ event }: { event: DbEventCard }) {
   return (
     <Card className="overflow-hidden transition hover:-translate-y-0.5 hover:shadow-md">
       <div className={cn("h-36 bg-gradient-to-br", event.imageGradient)} />
@@ -40,7 +40,7 @@ export function EventCard({ event }: { event: ChefHostEvent }) {
           <div>
             <p className="text-stone-500">Chef</p>
             <Link
-              href={`/chefs/${event.chefId}`}
+              href={`/chefs/${event.chefUserId ?? event.chefId ?? ""}`}
               className="font-medium text-stone-900 hover:text-emerald-700"
             >
               {event.chef}

@@ -3,12 +3,35 @@
 import { redirect } from "next/navigation";
 import { EventType, Role } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { requireUser } from "@/lib/authz";
+import { requireVerifiedUser } from "@/lib/authz";
 import { emailEvents } from "@/lib/email/events";
 import { canCreateEvent, hasRole } from "@/lib/permissions";
+import { checkRateLimit, verifyMathChallenge } from "@/lib/security";
 
 export async function createEventAction(formData: FormData) {
-  const session = await requireUser();
+  const session = await requireVerifiedUser("/events/new");
+
+  const rateLimit = await checkRateLimit({
+    action: "create-event",
+    key: `user:${session.user.id}`,
+    limit: 10,
+    userId: session.user.id,
+    windowSeconds: 24 * 60 * 60,
+  });
+
+  if (!rateLimit.allowed) {
+    redirect("/events/new?error=rate-limit");
+  }
+
+  const puzzleOk = await verifyMathChallenge({
+    action: "create-event",
+    answer: formData.get("mathAnswer"),
+    challengeId: formData.get("mathChallengeId"),
+  });
+
+  if (!puzzleOk) {
+    redirect("/events/new?error=math");
+  }
 
   if (!canCreateEvent(session.user)) {
     redirect("/events/new?error=event-permission");
@@ -33,11 +56,27 @@ export async function createEventAction(formData: FormData) {
   }
 
   const title = String(formData.get("title") ?? "");
-  const description = String(formData.get("description") ?? "");
-  const city = String(formData.get("city") ?? "");
-  const cuisine = String(formData.get("cuisine") ?? "");
-  const eventDate = new Date(String(formData.get("eventDate") ?? ""));
-  const seats = Number.parseInt(String(formData.get("seats") ?? "0"), 10);
+  const city = String(formData.get("city") || formData.get("region") || "");
+  const cuisine = String(
+    formData.get("cuisine") || formData.get("desiredCuisine") || "",
+  );
+  const eventDate = new Date(
+    String(formData.get("eventDate") || formData.get("dateTime") || ""),
+  );
+  const seats = Number.parseInt(
+    String(formData.get("seats") || formData.get("guestCount") || "0"),
+    10,
+  );
+  const availableIngredients = String(
+    formData.get("availableIngredients") ?? "",
+  );
+  const kitchenNotes = String(formData.get("kitchenNotes") ?? "");
+  const budgetRange = String(formData.get("budgetRange") ?? "");
+  const chefShouldBring = String(formData.get("chefShouldBring") ?? "");
+  const diningStyle = String(formData.get("diningStyle") ?? "Private dinner");
+  const description =
+    String(formData.get("description") ?? "") ||
+    `${diningStyle} seeking ${cuisine} cooking in ${city}.`;
 
   if (!title || !description || !city || !cuisine || Number.isNaN(eventDate.valueOf()) || seats < 1) {
     redirect("/events/new?error=event-required");
@@ -80,6 +119,12 @@ export async function createEventAction(formData: FormData) {
       cuisine,
       eventDate,
       seats,
+      availableIngredients,
+      budgetRange,
+      chefShouldBring,
+      diningStyle,
+      kitchenNotes,
+      pricePerSeatCents: parseBudgetFloor(budgetRange),
       status: "OPEN",
     },
     select: { id: true },
@@ -93,4 +138,9 @@ export async function createEventAction(formData: FormData) {
   });
 
   redirect(`/events/${event.id}`);
+}
+
+function parseBudgetFloor(value: string) {
+  const match = value.match(/\d+/);
+  return match ? Number.parseInt(match[0], 10) * 100 : undefined;
 }

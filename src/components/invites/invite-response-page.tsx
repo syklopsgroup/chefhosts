@@ -1,46 +1,28 @@
-"use client";
-
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import {
+  acceptEventInviteAction,
+  declineEventInviteAction,
+} from "@/lib/actions/event-invites";
+import { getDbEvent } from "@/lib/db-marketplace";
+import { prisma } from "@/lib/prisma";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import {
-  acceptEventInvite,
-  declineEventInvite,
-  getInviteByToken,
-  type EventInvite,
-} from "@/lib/event-invites";
-import { getHostEvent, type HostEvent } from "@/lib/host-events";
 import type { PermissionUser } from "@/lib/permissions";
+import { MathChallengeFields } from "@/components/security/math-challenge-fields";
+import { createMathChallenge } from "@/lib/security";
 
-export function InviteResponsePage({
+export async function InviteResponsePage({
   token,
   user,
 }: {
   token: string;
   user?: PermissionUser | null;
 }) {
-  const [invite, setInvite] = useState<EventInvite | undefined>();
-  const [event, setEvent] = useState<HostEvent | undefined>();
-  const [guestName, setGuestName] = useState(user?.name ?? "");
-  const [guestEmail, setGuestEmail] = useState(user?.email ?? "");
-  const [response, setResponse] = useState<"ACCEPTED" | "DECLINED" | "">("");
-
-  useEffect(() => {
-    const refreshInvite = () => {
-      const nextInvite = getInviteByToken(token);
-
-      setInvite(nextInvite);
-      setEvent(nextInvite ? getHostEvent(nextInvite.eventId) : undefined);
-    };
-
-    refreshInvite();
-    window.addEventListener("chefhosts:event-invites", refreshInvite);
-
-    return () =>
-      window.removeEventListener("chefhosts:event-invites", refreshInvite);
-  }, [token]);
+  const invite = await prisma.eventInvite.findUnique({
+    where: { inviteToken: token },
+  });
+  const event = invite ? await getDbEvent(invite.eventId) : undefined;
 
   if (!invite || !event) {
     return (
@@ -63,36 +45,10 @@ export function InviteResponsePage({
     );
   }
 
-  function handleAccept() {
-    const result = acceptEventInvite({
-      guestEmail,
-      guestName,
-      token,
-      user,
-    });
-
-    if (result) {
-      setInvite(result.invite);
-      setResponse("ACCEPTED");
-    }
-  }
-
-  function handleDecline() {
-    const result = declineEventInvite({
-      guestEmail,
-      guestName,
-      token,
-      user,
-    });
-
-    if (result) {
-      setInvite(result.invite);
-      setResponse("DECLINED");
-    }
-  }
-
-  const accepted = response === "ACCEPTED" || invite.status === "ACCEPTED";
-  const declined = response === "DECLINED" || invite.status === "DECLINED";
+  const accepted = invite.status === "ACCEPTED";
+  const declined = invite.status === "DECLINED";
+  const acceptChallenge = await createMathChallenge("invite-response");
+  const declineChallenge = await createMathChallenge("invite-response");
 
   return (
     <section className="mx-auto max-w-3xl px-4 py-10 sm:px-6 lg:px-8">
@@ -101,8 +57,8 @@ export function InviteResponsePage({
         You are invited to {event.title}
       </h1>
       <p className="mt-3 text-stone-600">
-        Hosts, chefs, and guests can all attend another user&apos;s event as a
-        guest. Your rating remains anonymous after the event.
+        Hosts and chefs can attend another user&apos;s event as a guest. Your
+        rating remains anonymous after the event.
       </p>
 
       <Card className="mt-8">
@@ -126,7 +82,9 @@ export function InviteResponsePage({
               attending or through the host&apos;s QR code.
               <div className="mt-4 flex flex-col gap-3 sm:flex-row">
                 <Button asChild>
-                  <Link href={`/rate/${event.id}`}>Open rating page</Link>
+                  <Link href={`/rate/${event.id}?invite=${token}`}>
+                    Open rating page
+                  </Link>
                 </Button>
                 <Button asChild variant="outline">
                   <Link href={`/events/${event.id}`}>View event</Link>
@@ -143,40 +101,71 @@ export function InviteResponsePage({
           ) : null}
 
           {!accepted && !declined ? (
-            <>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <label className="block space-y-2 text-sm font-medium">
-                  <span>Name optional</span>
-                  <input
-                    className="h-10 w-full rounded-md border border-stone-300 bg-white px-3 text-sm outline-none focus:border-stone-950"
-                    onChange={(event) => setGuestName(event.currentTarget.value)}
+            <div className="space-y-4">
+              <form action={acceptEventInviteAction} className="space-y-4">
+                <input name="token" type="hidden" value={token} />
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <TextField
+                    defaultValue={user?.name ?? ""}
+                    label="Name optional"
+                    name="guestName"
                     placeholder="Your name"
-                    value={guestName}
                   />
-                </label>
-                <label className="block space-y-2 text-sm font-medium">
-                  <span>Email optional</span>
-                  <input
-                    className="h-10 w-full rounded-md border border-stone-300 bg-white px-3 text-sm outline-none focus:border-stone-950"
-                    onChange={(event) => setGuestEmail(event.currentTarget.value)}
+                  <TextField
+                    defaultValue={user?.email ?? invite.email ?? ""}
+                    label="Email optional"
+                    name="guestEmail"
                     placeholder={invite.email ?? "you@example.com"}
                     type="email"
-                    value={guestEmail}
                   />
-                </label>
-              </div>
-              <div className="flex flex-col gap-3 sm:flex-row">
-                <Button type="button" onClick={handleAccept}>
-                  Accept invite
-                </Button>
-                <Button type="button" variant="outline" onClick={handleDecline}>
+                </div>
+                <MathChallengeFields challenge={acceptChallenge} />
+                <Button type="submit">Accept invite</Button>
+              </form>
+              <form action={declineEventInviteAction} className="space-y-4">
+                <input name="token" type="hidden" value={token} />
+                <input name="guestName" type="hidden" value={user?.name ?? ""} />
+                <input
+                  name="guestEmail"
+                  type="hidden"
+                  value={user?.email ?? invite.email ?? ""}
+                />
+                <MathChallengeFields challenge={declineChallenge} />
+                <Button type="submit" variant="outline">
                   Decline
                 </Button>
-              </div>
-            </>
+              </form>
+            </div>
           ) : null}
         </CardContent>
       </Card>
     </section>
+  );
+}
+
+function TextField({
+  defaultValue,
+  label,
+  name,
+  placeholder,
+  type = "text",
+}: {
+  defaultValue?: string;
+  label: string;
+  name: string;
+  placeholder: string;
+  type?: string;
+}) {
+  return (
+    <label className="block space-y-2 text-sm font-medium">
+      <span>{label}</span>
+      <input
+        className="h-10 w-full rounded-md border border-stone-300 bg-white px-3 text-sm outline-none focus:border-stone-950"
+        defaultValue={defaultValue}
+        name={name}
+        placeholder={placeholder}
+        type={type}
+      />
+    </label>
   );
 }

@@ -1,60 +1,38 @@
-"use client";
-
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import type { EventGuest, EventInvite } from "@prisma/client";
+import { createEventInviteAction } from "@/lib/actions/event-invites";
+import { getDbEvent } from "@/lib/db-marketplace";
+import { prisma } from "@/lib/prisma";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import {
-  createEventInvite,
-  getEventGuests,
-  getEventInvites,
-  type EventGuest,
-  type EventInvite,
-} from "@/lib/event-invites";
-import { getHostEvent, type HostEvent } from "@/lib/host-events";
+import { MathChallengeFields } from "@/components/security/math-challenge-fields";
 import {
   canSeeGuestInviteList,
-  canSendGuestInvites,
   type PermissionUser,
 } from "@/lib/permissions";
+import { createMathChallenge } from "@/lib/security";
 
-export function EventInviteDashboard({
+export async function EventInviteDashboard({
   eventId,
   user,
 }: {
   eventId: string;
   user: PermissionUser;
 }) {
-  const [event, setEvent] = useState<HostEvent | undefined>();
-  const [invites, setInvites] = useState<EventInvite[]>([]);
-  const [guests, setGuests] = useState<EventGuest[]>([]);
-  const [email, setEmail] = useState("");
-  const [message, setMessage] = useState("");
-
-  const latestInvite = invites[0];
-  const inviteUrl = useMemo(() => {
-    if (!latestInvite || typeof window === "undefined") {
-      return "";
-    }
-
-    return `${window.location.origin}/invite/${latestInvite.inviteToken}`;
-  }, [latestInvite]);
-
-  useEffect(() => {
-    const refreshInvites = () => {
-      setEvent(getHostEvent(eventId));
-      setInvites(getEventInvites(eventId));
-      setGuests(getEventGuests(eventId));
-    };
-
-    refreshInvites();
-    window.addEventListener("chefhosts:event-invites", refreshInvites);
-
-    return () =>
-      window.removeEventListener("chefhosts:event-invites", refreshInvites);
-  }, [eventId]);
+  const [event, invites, guests] = await Promise.all([
+    getDbEvent(eventId),
+    prisma.eventInvite.findMany({
+      orderBy: { createdAt: "desc" },
+      where: { eventId },
+    }),
+    prisma.eventGuest.findMany({
+      orderBy: { createdAt: "desc" },
+      where: { eventId },
+    }),
+  ]);
+  const inviteChallenge = await createMathChallenge("create-invite");
 
   if (!event) {
     return (
@@ -66,7 +44,7 @@ export function EventInviteDashboard({
               Invite dashboard unavailable
             </h1>
             <p className="mt-3 text-stone-600">
-              This event is not available in the mock event list.
+              This event is not available in the database.
             </p>
             <Button asChild className="mt-6">
               <Link href="/events">Back to events</Link>
@@ -99,6 +77,10 @@ export function EventInviteDashboard({
     );
   }
 
+  const latestInvite = invites[0];
+  const inviteUrl = latestInvite
+    ? `${getAppUrl()}/invite/${latestInvite.inviteToken}`
+    : "";
   const pendingInvites = invites.filter((invite) => invite.status === "SENT");
   const acceptedGuests = guests.filter(
     (guest) =>
@@ -108,33 +90,6 @@ export function EventInviteDashboard({
   const declinedGuests = guests.filter(
     (guest) => guest.attendanceStatus === "DECLINED",
   );
-
-  function handleGenerateInvite() {
-    if (!event || !canSendGuestInvites(user, event)) {
-      return;
-    }
-
-    const invite = createEventInvite({ email, event, user });
-    const url = `${window.location.origin}/invite/${invite.inviteToken}`;
-
-    setMessage(
-      invite.mockEmailQueued
-        ? `Invite created and mock email notification queued for ${invite.email}.`
-        : "Invite link created. Share it manually with guests.",
-    );
-    setEmail("");
-
-    void navigator.clipboard?.writeText(url).catch(() => undefined);
-  }
-
-  async function handleCopyInvite() {
-    if (!inviteUrl) {
-      return;
-    }
-
-    await navigator.clipboard?.writeText(inviteUrl).catch(() => undefined);
-    setMessage("Invite link copied.");
-  }
 
   return (
     <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
@@ -166,19 +121,20 @@ export function EventInviteDashboard({
             </p>
           </CardHeader>
           <CardContent className="space-y-4">
-            <label className="block space-y-2 text-sm font-medium">
-              <span>Guest email optional</span>
-              <input
-                className="h-10 w-full rounded-md border border-stone-300 bg-white px-3 text-sm outline-none focus:border-stone-950"
-                onChange={(event) => setEmail(event.currentTarget.value)}
-                placeholder="guest@example.com"
-                type="email"
-                value={email}
-              />
-            </label>
-            <Button type="button" onClick={handleGenerateInvite}>
-              Generate invite link
-            </Button>
+            <form action={createEventInviteAction} className="space-y-4">
+              <input name="eventId" type="hidden" value={event.id} />
+              <label className="block space-y-2 text-sm font-medium">
+                <span>Guest email optional</span>
+                <input
+                  className="h-10 w-full rounded-md border border-stone-300 bg-white px-3 text-sm outline-none focus:border-stone-950"
+                  name="email"
+                  placeholder="guest@example.com"
+                  type="email"
+                />
+              </label>
+              <MathChallengeFields challenge={inviteChallenge} />
+              <Button type="submit">Generate invite link</Button>
+            </form>
             {inviteUrl ? (
               <div className="rounded-md border border-stone-200 p-3">
                 <p className="text-xs font-medium uppercase tracking-wide text-stone-500">
@@ -188,9 +144,6 @@ export function EventInviteDashboard({
                   {inviteUrl}
                 </p>
                 <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-                  <Button type="button" variant="outline" onClick={handleCopyInvite}>
-                    Copy invite link
-                  </Button>
                   <Button asChild variant="ghost">
                     <Link href={`/invite/${latestInvite.inviteToken}`}>
                       Open invite
@@ -198,11 +151,6 @@ export function EventInviteDashboard({
                   </Button>
                 </div>
               </div>
-            ) : null}
-            {message ? (
-              <p className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-900">
-                {message}
-              </p>
             ) : null}
           </CardContent>
         </Card>
@@ -269,7 +217,7 @@ function InviteList({
                   {invite.email ?? "Manual share link"}
                 </p>
                 <p className="mt-1 text-stone-500">
-                  Created {new Date(invite.createdAt).toLocaleString()}
+                  Created {invite.createdAt.toLocaleString()}
                 </p>
               </div>
               <Badge>{invite.status}</Badge>
@@ -325,5 +273,13 @@ function GuestList({
         ) : null}
       </CardContent>
     </Card>
+  );
+}
+
+function getAppUrl() {
+  return (
+    process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") ||
+    process.env.NEXTAUTH_URL?.replace(/\/$/, "") ||
+    "http://localhost:3000"
   );
 }

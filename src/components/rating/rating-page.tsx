@@ -1,91 +1,50 @@
-"use client";
-
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { submitGuestRatingAction } from "@/lib/actions/ratings";
 import { DishCard } from "@/components/menu/event-menu";
+import { MathChallengeFields } from "@/components/security/math-challenge-fields";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { getEventDishes, type EventDish } from "@/lib/event-dishes";
-import { getInviteByToken, markInviteRated } from "@/lib/event-invites";
 import {
+  getDbEvent,
+  getDbEventDishes,
   getEventRatingSummary,
-  submitGuestRatings,
-  type ChefRatingInput,
-  type DishRatingInput,
-  type Score,
-} from "@/lib/guest-ratings";
-import { getHostEvent, type HostEvent } from "@/lib/host-events";
-import { canSubmitRating } from "@/lib/permissions";
+} from "@/lib/db-marketplace";
+import { prisma } from "@/lib/prisma";
+import { createMathChallenge } from "@/lib/security";
 
-const defaultChefRatings: ChefRatingInput = {
-  professionalism: 5,
-  timing: 5,
-  interaction: 5,
-  overallExperience: 5,
-  comment: "",
-};
-
-export function RatingPage({
+export async function RatingPage({
+  error,
   eventId,
   inviteToken,
   ratingToken,
+  submitted,
 }: {
+  error?: string;
   eventId: string;
   inviteToken?: string;
   ratingToken?: string;
+  submitted?: boolean;
 }) {
-  const [event, setEvent] = useState<HostEvent | undefined>();
-  const [dishes, setDishes] = useState<EventDish[]>([]);
-  const [dishRatings, setDishRatings] = useState<Record<string, DishRatingInput>>(
-    {},
+  const [event, dishes, summary] = await Promise.all([
+    getDbEvent(eventId),
+    getDbEventDishes(eventId),
+    getEventRatingSummary(eventId),
+  ]);
+  const invite = inviteToken
+    ? await prisma.eventInvite.findUnique({
+        include: { guests: true },
+        where: { inviteToken },
+      })
+    : null;
+  const hasRated = invite?.guests.some((guest) => guest.hasRated) ?? false;
+  const canRate = Boolean(
+    event &&
+      !hasRated &&
+      (ratingToken === eventId ||
+        (invite && invite.eventId === eventId && invite.status === "ACCEPTED")),
   );
-  const [chefRating, setChefRating] = useState(defaultChefRatings);
-  const [note, setNote] = useState("");
-  const [submitted, setSubmitted] = useState(false);
-  const [summary, setSummary] = useState(() => getEventRatingSummary(eventId));
-
-  useEffect(() => {
-    const refreshRatingData = () => {
-      const nextDishes = getEventDishes(eventId);
-
-      setEvent(getHostEvent(eventId));
-      setDishes(nextDishes);
-      setSummary(getEventRatingSummary(eventId));
-      setDishRatings((current) => {
-        const nextRatings = { ...current };
-
-        for (const dish of nextDishes) {
-          nextRatings[dish.id] ??= createDefaultDishRating(dish);
-        }
-
-        return nextRatings;
-      });
-    };
-
-    refreshRatingData();
-    window.addEventListener("chefhosts:event-dishes", refreshRatingData);
-    window.addEventListener("chefhosts:guest-ratings", refreshRatingData);
-
-    return () => {
-      window.removeEventListener("chefhosts:event-dishes", refreshRatingData);
-      window.removeEventListener("chefhosts:guest-ratings", refreshRatingData);
-    };
-  }, [eventId]);
-
-  const orderedDishRatings = useMemo(
-    () =>
-      dishes.map((dish) => dishRatings[dish.id] ?? createDefaultDishRating(dish)),
-    [dishes, dishRatings],
-  );
-  const invite = inviteToken ? getInviteByToken(inviteToken) : undefined;
-  const canRate = canSubmitRating({
-    attendanceStatus: invite?.status === "ACCEPTED" ? "ACCEPTED" : undefined,
-    event,
-    hasRated: false,
-    inviteToken,
-    ratingToken,
-  });
+  const errorMessage = getRatingErrorMessage(error);
 
   if (!event) {
     return (
@@ -97,7 +56,7 @@ export function RatingPage({
               Rating unavailable
             </h1>
             <p className="mt-3 text-stone-600">
-              This event is not available in the mock event list.
+              This event is not available in the database.
             </p>
           </CardContent>
         </Card>
@@ -105,53 +64,7 @@ export function RatingPage({
     );
   }
 
-  function updateDishScore(
-    dishId: string,
-    key: keyof Omit<DishRatingInput, "dishId" | "dishName">,
-    score: Score,
-  ) {
-    setDishRatings((current) => ({
-      ...current,
-      [dishId]: {
-        ...(current[dishId] ??
-          createDefaultDishRating(dishes.find((dish) => dish.id === dishId)!)),
-        [key]: score,
-      },
-    }));
-  }
-
-  function updateDishComment(dishId: string, comment: string) {
-    setDishRatings((current) => ({
-      ...current,
-      [dishId]: {
-        ...(current[dishId] ??
-          createDefaultDishRating(dishes.find((dish) => dish.id === dishId)!)),
-        comment,
-      },
-    }));
-  }
-
-  function updateChefScore(key: keyof ChefRatingInput, score: Score) {
-    setChefRating((current) => ({ ...current, [key]: score }));
-  }
-
-  function updateChefComment(comment: string) {
-    setChefRating((current) => ({ ...current, comment }));
-    setNote(comment);
-  }
-
-  function handleSubmit() {
-    if (!canRate) {
-      return;
-    }
-
-    submitGuestRatings(eventId, orderedDishRatings, chefRating, note);
-    if (inviteToken) {
-      markInviteRated(inviteToken);
-    }
-    setSummary(getEventRatingSummary(eventId));
-    setSubmitted(true);
-  }
+  const challenge = await createMathChallenge("guest-rating");
 
   if (submitted) {
     return (
@@ -161,7 +74,8 @@ export function RatingPage({
           Thank you for rating {event.title}
         </h1>
         <p className="mt-3 text-stone-600">
-          Your anonymous scores updated the mock dish and chef rating summaries.
+          Your anonymous scores updated the database-backed dish and chef rating
+          summaries.
         </p>
         <RatingSummaryCard className="mt-8" summary={summary} />
         <div className="mt-6 flex flex-col gap-3 sm:flex-row">
@@ -186,6 +100,11 @@ export function RatingPage({
         Anonymous guest ratings help chefs build reputation. Rate every dish
         across taste, presentation, creativity, and overall quality.
       </p>
+      {errorMessage ? (
+        <div className="mt-6 rounded-md border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950">
+          {errorMessage}
+        </div>
+      ) : null}
       {!canRate ? (
         <Card className="mt-8">
           <CardContent className="pt-5">
@@ -198,7 +117,13 @@ export function RatingPage({
         </Card>
       ) : null}
 
-      <div className={canRate ? "mt-8 space-y-5" : "mt-5 space-y-5 opacity-60"}>
+      <form
+        action={submitGuestRatingAction}
+        className={canRate ? "mt-8 space-y-5" : "mt-5 space-y-5 opacity-60"}
+      >
+        <input name="eventId" type="hidden" value={event.id} />
+        <input name="inviteToken" type="hidden" value={inviteToken ?? ""} />
+        <input name="ratingToken" type="hidden" value={ratingToken ?? ""} />
         <Card>
           <CardHeader>
             <h2 className="text-xl font-semibold text-stone-950">
@@ -213,40 +138,21 @@ export function RatingPage({
               >
                 <DishCard dish={dish} />
                 <div className="grid gap-4 md:grid-cols-2">
-                  <ScorePicker
-                    label="Taste"
-                    value={dishRatings[dish.id]?.taste ?? 5}
-                    onChange={(score) => updateDishScore(dish.id, "taste", score)}
-                  />
+                  <ScorePicker label="Taste" name={`taste_${dish.id}`} />
                   <ScorePicker
                     label="Presentation"
-                    value={dishRatings[dish.id]?.presentation ?? 5}
-                    onChange={(score) =>
-                      updateDishScore(dish.id, "presentation", score)
-                    }
+                    name={`presentation_${dish.id}`}
                   />
                   <ScorePicker
                     label="Creativity"
-                    value={dishRatings[dish.id]?.creativity ?? 5}
-                    onChange={(score) =>
-                      updateDishScore(dish.id, "creativity", score)
-                    }
+                    name={`creativity_${dish.id}`}
                   />
-                  <ScorePicker
-                    label="Overall"
-                    value={dishRatings[dish.id]?.overall ?? 5}
-                    onChange={(score) =>
-                      updateDishScore(dish.id, "overall", score)
-                    }
-                  />
+                  <ScorePicker label="Overall" name={`overall_${dish.id}`} />
                 </div>
                 <textarea
                   className="min-h-20 w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-stone-950"
-                  onChange={(event) =>
-                    updateDishComment(dish.id, event.currentTarget.value)
-                  }
+                  name={`dishComment_${dish.id}`}
                   placeholder="Optional anonymous comment about this dish"
-                  value={dishRatings[dish.id]?.comment ?? ""}
                 />
               </div>
             ))}
@@ -265,25 +171,12 @@ export function RatingPage({
             </h2>
           </CardHeader>
           <CardContent className="grid gap-4 md:grid-cols-2">
-            <ScorePicker
-              label="Professionalism"
-              value={chefRating.professionalism}
-              onChange={(score) => updateChefScore("professionalism", score)}
-            />
-            <ScorePicker
-              label="Timing"
-              value={chefRating.timing}
-              onChange={(score) => updateChefScore("timing", score)}
-            />
-            <ScorePicker
-              label="Interaction"
-              value={chefRating.interaction}
-              onChange={(score) => updateChefScore("interaction", score)}
-            />
+            <ScorePicker label="Professionalism" name="chefProfessionalism" />
+            <ScorePicker label="Timing" name="chefTiming" />
+            <ScorePicker label="Interaction" name="chefInteraction" />
             <ScorePicker
               label="Overall experience"
-              value={chefRating.overallExperience}
-              onChange={(score) => updateChefScore("overallExperience", score)}
+              name="chefOverallExperience"
             />
           </CardContent>
         </Card>
@@ -292,12 +185,14 @@ export function RatingPage({
           <CardContent className="space-y-4 pt-5">
             <textarea
               className="min-h-28 w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-stone-950"
-              onChange={(event) => updateChefComment(event.currentTarget.value)}
+              name="chefComment"
               placeholder="Optional anonymous comment about the chef experience"
-              value={note}
             />
             <div className="flex flex-col gap-3 sm:flex-row">
-              <Button type="button" onClick={handleSubmit}>
+              <div className="w-full sm:max-w-xs">
+                <MathChallengeFields challenge={challenge} />
+              </div>
+              <Button disabled={!canRate} type="submit">
                 Submit anonymous ratings
               </Button>
               <Button asChild variant="outline">
@@ -308,40 +203,51 @@ export function RatingPage({
         </Card>
 
         <RatingSummaryCard summary={summary} />
-      </div>
+      </form>
     </section>
   );
 }
 
-function ScorePicker({
-  label,
-  onChange,
-  value,
-}: {
-  label: string;
-  onChange: (score: Score) => void;
-  value: Score;
-}) {
+function getRatingErrorMessage(error?: string) {
+  if (error === "already-rated") {
+    return "You have already rated this event. Thank you!";
+  }
+
+  if (error === "verify-email-required") {
+    return "Please verify your email before using this feature.";
+  }
+
+  if (error === "math") {
+    return "Please solve the math puzzle and try again.";
+  }
+
+  if (error === "rate-limit") {
+    return "Too many attempts. Please try again later.";
+  }
+
+  if (error === "rating-access") {
+    return "Use a valid invite link, attendance record, or event rating token.";
+  }
+
+  return "";
+}
+
+function ScorePicker({ label, name }: { label: string; name: string }) {
   return (
-    <div>
+    <label>
       <p className="text-sm font-medium text-stone-950">{label}</p>
-      <div className="mt-2 flex gap-2">
-        {([1, 2, 3, 4, 5] as Score[]).map((score) => (
-          <button
-            key={score}
-            className={
-              score === value
-                ? "h-9 w-9 rounded-md bg-stone-950 text-sm font-medium text-white"
-                : "h-9 w-9 rounded-md border border-stone-300 bg-white text-sm font-medium hover:bg-stone-100"
-            }
-            onClick={() => onChange(score)}
-            type="button"
-          >
+      <select
+        className="mt-2 h-10 rounded-md border border-stone-300 bg-white px-3 text-sm outline-none focus:border-stone-950"
+        defaultValue="5"
+        name={name}
+      >
+        {[1, 2, 3, 4, 5].map((score) => (
+          <option key={score} value={score}>
             {score}
-          </button>
+          </option>
         ))}
-      </div>
-    </div>
+      </select>
+    </label>
   );
 }
 
@@ -350,14 +256,14 @@ function RatingSummaryCard({
   summary,
 }: {
   className?: string;
-  summary: ReturnType<typeof getEventRatingSummary>;
+  summary: Awaited<ReturnType<typeof getEventRatingSummary>>;
 }) {
   return (
     <Card className={className}>
       <CardHeader>
         <div className="flex items-center justify-between gap-4">
           <h2 className="text-xl font-semibold text-stone-950">
-            Mock rating summary
+            Rating summary
           </h2>
           <Badge>{summary.submissions} submissions</Badge>
         </div>
@@ -411,16 +317,4 @@ function SummaryMetric({ label, value }: { label: string; value: number }) {
       </p>
     </div>
   );
-}
-
-function createDefaultDishRating(dish: EventDish): DishRatingInput {
-  return {
-    dishId: dish.id,
-    dishName: dish.name,
-    taste: 5,
-    presentation: 5,
-    creativity: 5,
-    overall: 5,
-    comment: "",
-  };
 }

@@ -3,9 +3,13 @@ import { auth } from "@/auth";
 import { OpportunityBrowser } from "@/components/chef/opportunity-browser";
 import { SiteHeader } from "@/components/layout/site-header";
 import { Button } from "@/components/ui/button";
+import { getMarketplaceEvents } from "@/lib/db-marketplace";
+
+export const dynamic = "force-dynamic";
 
 export default async function EventsPage() {
   const session = await auth();
+  const events = await getMarketplaceEvents();
 
   return (
     <main className="min-h-screen bg-stone-50">
@@ -25,7 +29,7 @@ export default async function EventsPage() {
             <Link href="/events/new">Create host event</Link>
           </Button>
         </div>
-        <OpportunityBrowser user={session?.user} />
+        <OpportunityBrowser events={events} user={session?.user} />
       </section>
     </main>
   );

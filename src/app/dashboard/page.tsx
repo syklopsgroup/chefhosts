@@ -2,9 +2,25 @@ import { SiteHeader } from "@/components/layout/site-header";
 import { DashboardRoleSwitcher } from "@/components/auth/dashboard-role-switcher";
 import { HostDashboard } from "@/components/host/host-dashboard";
 import { requireUser } from "@/lib/authz";
+import { getMarketplaceEvents } from "@/lib/db-marketplace";
+import { prisma } from "@/lib/prisma";
+
+export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
   const session = await requireUser();
+  const [events, attendingRows] = await Promise.all([
+    getMarketplaceEvents(),
+    prisma.eventGuest.findMany({
+      where: {
+        userId: session.user.id,
+        attendanceStatus: { in: ["ACCEPTED", "ATTENDED"] },
+      },
+    }),
+  ]);
+  const attendingEvents = events.filter((event) =>
+    attendingRows.some((guest) => guest.eventId === event.id),
+  );
 
   return (
     <main className="min-h-screen bg-stone-50">
@@ -12,7 +28,11 @@ export default async function DashboardPage() {
       <section className="mx-auto max-w-7xl px-4 pt-10 sm:px-6 lg:px-8">
         <DashboardRoleSwitcher roles={session.user.roles} />
       </section>
-      <HostDashboard user={session.user} />
+      <HostDashboard
+        attendingEvents={attendingEvents}
+        events={events}
+        user={session.user}
+      />
     </main>
   );
 }

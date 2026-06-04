@@ -1,44 +1,20 @@
-"use client";
-
 import Link from "next/link";
-import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { chefs } from "@/lib/mock-data";
+import type { getChefDirectoryProfiles } from "@/lib/db-marketplace";
 
-export function ChefDirectory() {
-  const regions = useMemo(
-    () => ["All regions", ...Array.from(new Set(chefs.map((chef) => chef.city)))],
-    [],
-  );
-  const [region, setRegion] = useState(regions[0]);
-  const visibleChefs =
-    region === "All regions"
-      ? chefs
-      : chefs.filter((chef) => chef.city === region);
+type ChefProfileCard = Awaited<ReturnType<typeof getChefDirectoryProfiles>>[number];
 
+export function ChefDirectory({ chefs }: { chefs: ChefProfileCard[] }) {
   return (
     <>
       <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
-        <label className="text-sm font-medium text-stone-700" htmlFor="region">
-          Region
-        </label>
-        <select
-          className="h-10 max-w-xs rounded-md border border-stone-300 bg-white px-3 text-sm outline-none focus:border-stone-950"
-          id="region"
-          value={region}
-          onChange={(event) => setRegion(event.currentTarget.value)}
-        >
-          {regions.map((item) => (
-            <option key={item}>{item}</option>
-          ))}
-        </select>
-        <Badge>{visibleChefs.length} chefs</Badge>
+        <Badge>{chefs.length} chefs</Badge>
       </div>
 
       <div className="mt-8 grid gap-5 md:grid-cols-3">
-        {visibleChefs.map((chef) => (
+        {chefs.map((chef) => (
           <Card key={chef.id}>
             <CardContent className="space-y-4 pt-5">
               <div>
@@ -46,7 +22,7 @@ export function ChefDirectory() {
                   <h2 className="text-lg font-semibold text-stone-950">
                     {chef.name}
                   </h2>
-                  <Badge>{chef.rating.toFixed(1)} avg</Badge>
+                  <Badge>{chef.averageRating.toFixed(1)} avg</Badge>
                 </div>
                 <p className="mt-1 text-sm text-stone-600">{chef.city}</p>
               </div>

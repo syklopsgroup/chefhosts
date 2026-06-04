@@ -2,6 +2,8 @@ import { DealNegotiation } from "@/components/deal/deal-negotiation";
 import { SiteHeader } from "@/components/layout/site-header";
 import { requireUser } from "@/lib/authz";
 
+export const dynamic = "force-dynamic";
+
 export default async function DealDetailPage({
   params,
 }: {

@@ -1,19 +1,29 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { createEventAction } from "@/lib/actions/events";
+import { MathChallengeFields, type MathChallengeView } from "@/components/security/math-challenge-fields";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import {
-  createHostEvent,
-  type HostEventFormValues,
-} from "@/lib/host-events";
 import {
   canCreateEvent,
   hasRole,
   type PermissionUser,
   type RoleName,
 } from "@/lib/permissions";
+
+type HostEventFormValues = {
+  title: string;
+  region: string;
+  dateTime: string;
+  guestCount: string;
+  availableIngredients: string;
+  desiredCuisine: string;
+  kitchenNotes: string;
+  budgetRange: string;
+  chefShouldBring: string;
+  diningStyle: string;
+};
 
 const initialValues: HostEventFormValues = {
   title: "",
@@ -36,8 +46,13 @@ const diningStyles = [
   "Corporate dinner",
 ];
 
-export function EventForm({ user }: { user: PermissionUser }) {
-  const router = useRouter();
+export function EventForm({
+  challenge,
+  user,
+}: {
+  challenge: MathChallengeView;
+  user: PermissionUser;
+}) {
   const [values, setValues] = useState(initialValues);
   const [createdByRole, setCreatedByRole] =
     useState<Extract<RoleName, "HOST" | "CHEF">>(
@@ -46,11 +61,6 @@ export function EventForm({ user }: { user: PermissionUser }) {
 
   function updateValue(name: keyof HostEventFormValues, value: string) {
     setValues((current) => ({ ...current, [name]: value }));
-  }
-
-  function handleCreate() {
-    const createdEvent = createHostEvent(values, user, createdByRole);
-    router.push(`/events/${createdEvent.id}`);
   }
 
   const isChefCreatedEvent = createdByRole === "CHEF";
@@ -83,7 +93,13 @@ export function EventForm({ user }: { user: PermissionUser }) {
         </p>
       </CardHeader>
       <CardContent>
-        <form className="space-y-5">
+        <form action={createEventAction} className="space-y-5">
+          <input
+            name="eventType"
+            type="hidden"
+            value={isChefCreatedEvent ? "CHEF_CREATED_EVENT" : "HOST_EVENT"}
+          />
+          <input name="acceptingChefInterests" type="hidden" value="on" />
           {hasRole(user, "HOST") && hasRole(user, "CHEF") ? (
             <label className="block space-y-2 text-sm font-medium">
               <span>Ownership type</span>
@@ -198,12 +214,14 @@ export function EventForm({ user }: { user: PermissionUser }) {
             onChange={updateValue}
           />
 
+          <MathChallengeFields challenge={challenge} />
+
           <div className="flex flex-col gap-3 border-t border-stone-100 pt-4 sm:flex-row">
-            <Button type="button" onClick={handleCreate}>
+            <Button type="submit">
               {isChefCreatedEvent ? "Create chef-hosted event" : "Create open event"}
             </Button>
             <Button type="button" variant="outline">
-              Save mock draft
+              Save draft
             </Button>
           </div>
         </form>

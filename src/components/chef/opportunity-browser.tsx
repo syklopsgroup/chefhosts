@@ -2,26 +2,28 @@
 
 import { useMemo, useState } from "react";
 import { HostEventCard } from "@/components/host/host-event-card";
-import { useHostEvents } from "@/components/host/use-host-events";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
+import type { DbEventCard } from "@/lib/db-marketplace";
 import {
   canSubmitInterest,
   type PermissionUser,
 } from "@/lib/permissions";
 
 export function OpportunityBrowser({
+  events,
   user,
 }: {
+  events: DbEventCard[];
   user?: PermissionUser | null;
 }) {
-  const openEvents = useHostEvents().filter(
+  const openEvents = events.filter(
     (event) =>
       event.status === "OPEN" &&
       event.eventType === "HOST_EVENT" &&
       event.acceptingChefInterests,
   );
-  const chefHostedEvents = useHostEvents().filter(
+  const chefHostedEvents = events.filter(
     (event) => event.eventType === "CHEF_CREATED_EVENT",
   );
   const regions = useMemo(
