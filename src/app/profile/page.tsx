@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { logAuthDebug } from "@/lib/auth-config";
 import { requireUser } from "@/lib/authz";
 import { SiteHeader } from "@/components/layout/site-header";
 import { Badge } from "@/components/ui/badge";
@@ -6,6 +7,11 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 
 export default async function ProfilePage() {
   const session = await requireUser();
+  logAuthDebug("profile-access", {
+    roles: session.user.roles,
+    status: session.user.status,
+    userId: session.user.id,
+  });
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
     include: {

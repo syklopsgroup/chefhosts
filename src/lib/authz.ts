@@ -1,9 +1,17 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
+import { logAuthDebug } from "@/lib/auth-config";
 import { canManageUsers } from "@/lib/permissions";
 
 export async function requireUser() {
   const session = await auth();
+
+  logAuthDebug("require-user", {
+    hasSession: Boolean(session),
+    hasUserId: Boolean(session?.user?.id),
+    roles: session?.user?.roles,
+    status: session?.user?.status,
+  });
 
   if (!session?.user?.id) {
     redirect("/login");
@@ -32,6 +40,11 @@ export async function requireVerifiedUser(redirectTo: string) {
 
 export async function requireAdmin() {
   const session = await requireUser();
+
+  logAuthDebug("require-admin", {
+    roles: session.user.roles,
+    userId: session.user.id,
+  });
 
   if (!canManageUsers(session.user)) {
     redirect("/dashboard");

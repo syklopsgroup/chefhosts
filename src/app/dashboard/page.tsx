@@ -1,6 +1,7 @@
 import { SiteHeader } from "@/components/layout/site-header";
 import { DashboardRoleSwitcher } from "@/components/auth/dashboard-role-switcher";
 import { HostDashboard } from "@/components/host/host-dashboard";
+import { logAuthDebug } from "@/lib/auth-config";
 import { requireUser } from "@/lib/authz";
 import { getMarketplaceEvents } from "@/lib/db-marketplace";
 import { prisma } from "@/lib/prisma";
@@ -9,6 +10,11 @@ export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
   const session = await requireUser();
+  logAuthDebug("dashboard-access", {
+    roles: session.user.roles,
+    status: session.user.status,
+    userId: session.user.id,
+  });
   const [events, attendingRows] = await Promise.all([
     getMarketplaceEvents(),
     prisma.eventGuest.findMany({

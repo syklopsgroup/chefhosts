@@ -4,6 +4,12 @@ import NextAuth from "next-auth";
 import type { NextAuthConfig } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
+import {
+  authSecret,
+  authSessionCookieName,
+  logAuthDebug,
+  useSecureAuthCookies,
+} from "@/lib/auth-config";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimit, getRateLimitIpKey, verifyMathChallenge } from "@/lib/security/server";
 
@@ -88,15 +94,31 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
     signIn: "/login",
   },
   providers,
-  secret: process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET ?? "chefhosts-dev-secret",
+  secret: authSecret,
   session: {
     strategy: "jwt",
+  },
+  cookies: {
+    sessionToken: {
+      name: authSessionCookieName,
+      options: {
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/",
+        secure: useSecureAuthCookies,
+      },
+    },
   },
   trustHost:
     process.env.AUTH_TRUST_HOST === "true" ||
     process.env.NODE_ENV !== "production",
   callbacks: {
     async signIn({ user }) {
+      logAuthDebug("sign-in-callback", {
+        email: user.email,
+        hasUserId: Boolean(user.id),
+      });
+
       if (!user.email) {
         return false;
       }
@@ -147,6 +169,13 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
         }
       }
 
+      logAuthDebug("jwt-callback", {
+        hasDbUser: Boolean(token.id),
+        roles: token.roles,
+        status: token.status,
+        tokenSub: token.sub,
+      });
+
       return token;
     },
     async session({ session, token }) {
@@ -160,6 +189,12 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
         session.user.emailVerified = token.emailVerified ? new Date(String(token.emailVerified)) : null;
         session.user.status = String(token.status ?? "ACTIVE");
       }
+
+      logAuthDebug("session-callback", {
+        hasSessionUser: Boolean(session.user?.id),
+        roles: session.user?.roles,
+        status: session.user?.status,
+      });
 
       return session;
     },

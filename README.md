@@ -117,9 +117,12 @@ npm run db:seed
 
 ## Authentication
 
-Auth.js is configured with the Prisma adapter and secure cookie-based JWT
-sessions. Email/password users store only a bcrypt password hash in PostgreSQL.
-Google OAuth is available when provider credentials are configured.
+ChefHosts uses Auth.js v5 through the `next-auth` v5 beta package. Auth.js is
+configured with the Prisma adapter and secure cookie-based JWT sessions.
+Because `session.strategy` is `jwt`, successful credentials login creates a
+JWT session cookie, not a row in the Prisma `Session` table. Email/password
+users store only a bcrypt password hash in PostgreSQL. Google OAuth is
+available when provider credentials are configured.
 
 Required for auth runtime:
 
@@ -130,6 +133,23 @@ AUTH_TRUST_HOST=true
 DATABASE_URL="postgresql://..."
 NEXT_PUBLIC_APP_URL="https://your-chefhosts-domain.example"
 ```
+
+`NEXTAUTH_SECRET` and `NEXTAUTH_URL` are supported as backwards-compatible
+aliases for `AUTH_SECRET` and `AUTH_URL`, but prefer the Auth.js v5 names above.
+On Render, `AUTH_URL` should be the public HTTPS app URL. Set
+`AUTH_TRUST_HOST=true` so Auth.js trusts Render forwarded host headers.
+
+For temporary production auth debugging, set one of these and inspect Render
+logs:
+
+```bash
+AUTH_DEBUG=true
+CHEFHOSTS_AUTH_DEBUG=true
+```
+
+The debug logs report whether middleware sees the Auth.js JWT cookie, whether
+`auth()` returns a session in protected pages, the account status, and assigned
+roles. Disable debug logging after diagnosis.
 
 Optional Google OAuth:
 
