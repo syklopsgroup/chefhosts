@@ -235,6 +235,47 @@ npm run lint
 npm run build
 ```
 
+## Copy Local DB to Render Production DB
+
+These scripts are for MVP/dev use only. They are intentionally destructive:
+copying local data to production resets the production `public` schema and
+overwrites production data. Never commit database URLs, passwords, SQL dumps, or
+other secrets.
+
+Set database URLs in your shell or a local-only env file:
+
+```bash
+export LOCAL_DATABASE_URL="postgresql://postgres:postgres@localhost:5432/chefhosts"
+export PROD_DATABASE_URL="postgresql://..."
+```
+
+Use the Render External Database URL for `PROD_DATABASE_URL` when running these
+from your local machine. Do not use the Render internal database URL locally.
+
+Available commands:
+
+```bash
+npm run db:backup:prod
+npm run db:export:local
+CONFIRM_RESET_PROD=YES npm run db:reset:prod
+npm run db:import:prod
+npm run db:verify:prod
+npm run db:copy:local-to-prod
+```
+
+The guided copy command runs the full flow:
+
+1. Back up production to `backups/prod-backup-YYYYMMDD-HHMMSS.sql`.
+2. Export local data to `backups/local-export-YYYYMMDD-HHMMSS.sql`.
+3. Update `backups/local-latest.sql`.
+4. Reset production `public` schema after confirmation.
+5. Import the local dump into production.
+6. Print row counts for important production tables.
+
+`npm run db:copy:local-to-prod` requires typing `COPY LOCAL TO PROD` before it
+does anything destructive. The reset script separately requires
+`CONFIRM_RESET_PROD=YES`.
+
 ## Project Structure
 
 ```text
