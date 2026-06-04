@@ -3,7 +3,7 @@ import type { DbEventCard } from "@/lib/db-marketplace";
 import { MathChallengeFields } from "@/components/security/math-challenge-fields";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { createMathChallenge } from "@/lib/security";
+import { createMathChallenge } from "@/lib/security/server";
 import {
   canSubmitInterest,
   type PermissionUser,

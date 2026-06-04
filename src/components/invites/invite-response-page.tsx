@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import type { PermissionUser } from "@/lib/permissions";
 import { MathChallengeFields } from "@/components/security/math-challenge-fields";
-import { createMathChallenge } from "@/lib/security";
+import { createMathChallenge } from "@/lib/security/server";
 
 export async function InviteResponsePage({
   token,

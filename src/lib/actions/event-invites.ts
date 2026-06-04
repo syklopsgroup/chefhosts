@@ -7,7 +7,7 @@ import { requireVerifiedUser } from "@/lib/authz";
 import { emailEvents } from "@/lib/email/events";
 import { prisma } from "@/lib/prisma";
 import { canSendGuestInvites } from "@/lib/permissions";
-import { checkRateLimit, getRateLimitIpKey, verifyMathChallenge } from "@/lib/security";
+import { checkRateLimit, getRateLimitIpKey, verifyMathChallenge } from "@/lib/security/server";
 
 export async function createEventInviteAction(formData: FormData) {
   const session = await requireVerifiedUser(`/events/${String(formData.get("eventId") ?? "")}/invites`);

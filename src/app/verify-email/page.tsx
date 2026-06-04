@@ -3,7 +3,7 @@ import { SiteHeader } from "@/components/layout/site-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { verifyEmailToken } from "@/lib/security";
+import { verifyEmailToken } from "@/lib/security/server";
 
 export default async function VerifyEmailPage({
   searchParams,

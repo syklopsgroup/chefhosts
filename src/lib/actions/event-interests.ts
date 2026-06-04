@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requireVerifiedUser } from "@/lib/authz";
 import { emailEvents } from "@/lib/email/events";
 import { canSubmitInterest } from "@/lib/permissions";
-import { checkRateLimit, verifyMathChallenge } from "@/lib/security";
+import { checkRateLimit, verifyMathChallenge } from "@/lib/security/server";
 
 export async function submitChefInterestAction(formData: FormData) {
   const session = await requireVerifiedUser(`/events/${String(formData.get("eventId") ?? "")}`);

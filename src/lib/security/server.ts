@@ -1,17 +1,13 @@
+import "server-only";
+
 import { createHash, randomBytes } from "node:crypto";
 import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
-
-const verificationTtlMs = 24 * 60 * 60 * 1000;
-const mathChallengeTtlMs = 15 * 60 * 1000;
-
-export type RateLimitInput = {
-  key: string;
-  action: string;
-  limit: number;
-  windowSeconds: number;
-  userId?: string;
-};
+import {
+  emailVerificationTtlMs,
+  mathChallengeTtlMs,
+  type RateLimitInput,
+} from "@/lib/security/shared";
 
 export async function checkRateLimit({
   action,
@@ -127,7 +123,7 @@ export async function createEmailVerificationToken(userId: string) {
 
   await prisma.emailVerificationToken.create({
     data: {
-      expiresAt: new Date(Date.now() + verificationTtlMs),
+      expiresAt: new Date(Date.now() + emailVerificationTtlMs),
       tokenHash,
       userId,
     },

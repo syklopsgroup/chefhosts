@@ -2,7 +2,7 @@ import { EventForm } from "@/components/host/event-form";
 import { SiteHeader } from "@/components/layout/site-header";
 import { Badge } from "@/components/ui/badge";
 import { requireUser } from "@/lib/authz";
-import { createMathChallenge } from "@/lib/security";
+import { createMathChallenge } from "@/lib/security/server";
 
 export const dynamic = "force-dynamic";
 

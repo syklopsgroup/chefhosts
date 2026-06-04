@@ -1,25 +1,16 @@
-"use client";
-
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { InterestForm } from "@/components/chef/interest-form";
+import type { ReactNode } from "react";
+import { acceptInterestAction, rejectInterestAction } from "@/lib/actions/deals";
 import { EventMenu } from "@/components/menu/event-menu";
 import { EventRatingSummary } from "@/components/rating/rating-summary";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import {
-  getChefInterestsForEvent,
-  updateChefInterestStatus,
-  type ChefInterest,
-} from "@/lib/chef-interests";
-import { getHostEvent, type HostEvent } from "@/lib/host-events";
-import {
-  createDealFromInterest,
-  getNegotiationDealForEvent,
-  type NegotiationDeal,
-} from "@/lib/mock-deals";
+  getDbDealForEvent,
+  getDbEvent,
+  getDbEventInterests,
+} from "@/lib/db-marketplace";
 import {
   canManageEventInterest,
   canSendGuestInvites,
@@ -30,42 +21,20 @@ import {
 } from "@/lib/permissions";
 import { formatCurrency } from "@/lib/utils";
 
-export function EventDetail({
+export async function EventDetail({
   eventId,
+  interestForm,
   user,
 }: {
   eventId: string;
+  interestForm?: ReactNode;
   user?: PermissionUser | null;
 }) {
-  const router = useRouter();
-  const [event, setEvent] = useState<HostEvent | undefined>();
-  const [interests, setInterests] = useState<ChefInterest[]>([]);
-  const [deal, setDeal] = useState<NegotiationDeal | undefined>();
-
-  useEffect(() => {
-    const refreshEventState = () => {
-      const nextEvent = getHostEvent(eventId);
-      const nextDeal = getNegotiationDealForEvent(eventId);
-      const visibleInterests = nextEvent
-        ? getChefInterestsForEvent(eventId).filter((item) =>
-            canViewEventInterests(user, nextEvent, item),
-          )
-        : [];
-
-      setEvent(nextEvent);
-      setInterests(visibleInterests);
-      setDeal(nextDeal);
-    };
-
-    refreshEventState();
-    window.addEventListener("chefhosts:chef-interests", refreshEventState);
-    window.addEventListener("chefhosts:deals", refreshEventState);
-
-    return () => {
-      window.removeEventListener("chefhosts:chef-interests", refreshEventState);
-      window.removeEventListener("chefhosts:deals", refreshEventState);
-    };
-  }, [eventId, user]);
+  const [event, interests, deal] = await Promise.all([
+    getDbEvent(eventId),
+    getDbEventInterests(eventId),
+    getDbDealForEvent(eventId),
+  ]);
 
   if (!event) {
     return (
@@ -77,7 +46,7 @@ export function EventDetail({
               Event unavailable
             </h1>
             <p className="mt-3 text-stone-600">
-              This mock event is not in the local host event list.
+              This event is not available in the marketplace.
             </p>
             <Button asChild className="mt-6">
               <Link href="/events">Back to events</Link>
@@ -88,24 +57,10 @@ export function EventDetail({
     );
   }
 
-  function handleAcceptInterest(interest: ChefInterest) {
-    if (!event) {
-      return;
-    }
-
-    updateChefInterestStatus(interest.id, "ACCEPTED");
-    const acceptedDeal = createDealFromInterest(event, interest);
-    router.push(`/deals/${acceptedDeal.id}`);
-  }
-
-  function handleRejectInterest(interest: ChefInterest) {
-    updateChefInterestStatus(interest.id, "REJECTED");
-    setInterests((current) =>
-      current.map((item) =>
-        item.id === interest.id ? { ...item, status: "REJECTED" } : item,
-      ),
-    );
-  }
+  const visibleInterests = interests.filter((interest) =>
+    canViewEventInterests(user, event, interest),
+  );
+  const canManageInterests = canManageEventInterest(user, event);
 
   return (
     <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
@@ -137,11 +92,11 @@ export function EventDetail({
         </div>
 
         <div className="space-y-5">
-          {event.status === "OPEN" && canSubmitInterest(user, event) ? (
-            <InterestForm event={event} user={user} />
-          ) : null}
+          {event.status === "OPEN" && canSubmitInterest(user, event)
+            ? interestForm
+            : null}
 
-          {interests.length > 0 && canManageEventInterest(user, event) ? (
+          {visibleInterests.length > 0 && canManageInterests ? (
             <Card>
               <CardHeader>
                 <h2 className="text-xl font-semibold text-stone-950">
@@ -153,7 +108,7 @@ export function EventDetail({
                 </p>
               </CardHeader>
               <CardContent className="space-y-3">
-                {interests.map((interest) => (
+                {visibleInterests.map((interest) => (
                   <div
                     className="rounded-md border border-stone-200 p-3 text-sm"
                     key={interest.id}
@@ -171,19 +126,24 @@ export function EventDetail({
                     </div>
                     {interest.status === "PENDING" ? (
                       <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-                        <Button
-                          type="button"
-                          onClick={() => handleAcceptInterest(interest)}
-                        >
-                          Accept interest
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={() => handleRejectInterest(interest)}
-                        >
-                          Reject
-                        </Button>
+                        <form action={acceptInterestAction}>
+                          <input
+                            name="interestId"
+                            type="hidden"
+                            value={interest.id}
+                          />
+                          <Button type="submit">Accept interest</Button>
+                        </form>
+                        <form action={rejectInterestAction}>
+                          <input
+                            name="interestId"
+                            type="hidden"
+                            value={interest.id}
+                          />
+                          <Button type="submit" variant="outline">
+                            Reject
+                          </Button>
+                        </form>
                       </div>
                     ) : null}
                   </div>
@@ -192,7 +152,7 @@ export function EventDetail({
             </Card>
           ) : null}
 
-          {deal && canManageEventInterest(user, event) ? (
+          {deal && canManageInterests ? (
             <Card>
               <CardHeader>
                 <h2 className="text-xl font-semibold text-stone-950">
@@ -282,7 +242,9 @@ export function EventDetail({
               </Button>
             ) : null}
             <Button asChild variant="outline">
-              <Link href={`/hosts/${event.hostId}`}>View host profile</Link>
+              <Link href={`/hosts/${event.hostUserId ?? event.hostId}`}>
+                View host profile
+              </Link>
             </Button>
             {deal ? (
               <Button asChild>

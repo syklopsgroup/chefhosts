@@ -15,7 +15,7 @@ import {
   createEmailVerificationToken,
   getRateLimitIpKey,
   verifyMathChallenge,
-} from "@/lib/security";
+} from "@/lib/security/server";
 
 const validRoles: Role[] = ["HOST", "CHEF"];
 

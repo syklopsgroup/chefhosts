@@ -1,7 +1,6 @@
-export type MathChallengeView = {
-  id: string;
-  prompt: string;
-};
+import type { MathChallengeView } from "@/lib/security/shared";
+
+export type { MathChallengeView };
 
 export function MathChallengeFields({
   challenge,

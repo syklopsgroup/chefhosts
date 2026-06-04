@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { emailEvents } from "@/lib/email/events";
 import { prisma } from "@/lib/prisma";
-import { checkRateLimit, getRateLimitIpKey, verifyMathChallenge } from "@/lib/security";
+import { checkRateLimit, getRateLimitIpKey, verifyMathChallenge } from "@/lib/security/server";
 
 export async function submitGuestRatingAction(formData: FormData) {
   const session = await auth();

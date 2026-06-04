@@ -12,7 +12,7 @@ import {
   canSeeGuestInviteList,
   type PermissionUser,
 } from "@/lib/permissions";
-import { createMathChallenge } from "@/lib/security";
+import { createMathChallenge } from "@/lib/security/server";
 
 export async function EventInviteDashboard({
   eventId,

@@ -5,7 +5,7 @@ import { LoginForm } from "@/components/auth/login-form";
 import { SiteHeader } from "@/components/layout/site-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { createMathChallenge } from "@/lib/security";
+import { createMathChallenge } from "@/lib/security/server";
 
 export const dynamic = "force-dynamic";
 

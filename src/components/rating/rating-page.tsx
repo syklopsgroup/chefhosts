@@ -11,7 +11,7 @@ import {
   getEventRatingSummary,
 } from "@/lib/db-marketplace";
 import { prisma } from "@/lib/prisma";
-import { createMathChallenge } from "@/lib/security";
+import { createMathChallenge } from "@/lib/security/server";
 
 export async function RatingPage({
   error,

@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { requireVerifiedUser } from "@/lib/authz";
 import { emailEvents } from "@/lib/email/events";
 import { canCreateEvent, hasRole } from "@/lib/permissions";
-import { checkRateLimit, verifyMathChallenge } from "@/lib/security";
+import { checkRateLimit, verifyMathChallenge } from "@/lib/security/server";
 
 export async function createEventAction(formData: FormData) {
   const session = await requireVerifiedUser("/events/new");

@@ -5,7 +5,7 @@ import type { NextAuthConfig } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
 import { prisma } from "@/lib/prisma";
-import { checkRateLimit, getRateLimitIpKey, verifyMathChallenge } from "@/lib/security";
+import { checkRateLimit, getRateLimitIpKey, verifyMathChallenge } from "@/lib/security/server";
 
 const googleClientId = process.env.AUTH_GOOGLE_ID ?? process.env.GOOGLE_CLIENT_ID;
 const googleClientSecret =
