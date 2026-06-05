@@ -3,17 +3,15 @@ import { requireUser } from "@/lib/authz";
 import {
   enableChefRoleAction,
   deleteOwnAccountAction,
-  resendVerificationEmailAction,
+  resendOwnVerificationEmailAction,
   updateNotificationsAction,
   updatePasswordAction,
   updateProfileAction,
 } from "@/lib/actions/account";
 import { SiteHeader } from "@/components/layout/site-header";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { MathChallengeFields } from "@/components/security/math-challenge-fields";
-import { createMathChallenge } from "@/lib/security/server";
+import { SubmitButton } from "@/components/ui/submit-button";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +21,7 @@ export default async function SettingsPage({
   searchParams: Promise<{ error?: string; updated?: string }>;
 }) {
   const session = await requireUser();
-  const { error } = await searchParams;
+  const { error, updated } = await searchParams;
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
     include: { roles: true },
@@ -34,7 +32,6 @@ export default async function SettingsPage({
   }
 
   const notifications = parseNotifications(user.notificationPreferences);
-  const resendChallenge = await createMathChallenge("resend-verification");
 
   return (
     <main className="min-h-screen bg-stone-50">
@@ -54,6 +51,11 @@ export default async function SettingsPage({
               Please verify your email before using this feature.
             </div>
           ) : null}
+          {updated ? (
+            <div className="rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm leading-6 text-sky-800">
+              {getUpdatedMessage(updated)}
+            </div>
+          ) : null}
           <Card>
             <CardHeader>
               <h2 className="text-xl font-semibold text-stone-950">
@@ -68,12 +70,10 @@ export default async function SettingsPage({
                 chef profile.
               </p>
               {!user.emailVerified ? (
-                <form action={resendVerificationEmailAction} className="mt-4 space-y-4">
-                  <input name="email" type="hidden" value={user.email ?? ""} />
-                  <MathChallengeFields challenge={resendChallenge} />
-                  <Button type="submit" variant="outline">
+                <form action={resendOwnVerificationEmailAction} className="mt-4">
+                  <SubmitButton pendingText="Sending..." variant="outline">
                     Resend verification email
-                  </Button>
+                  </SubmitButton>
                 </form>
               ) : null}
             </CardContent>
@@ -99,6 +99,38 @@ export default async function SettingsPage({
                   <TextField label="Instagram" name="instagram" value={getSocial(user.socialLinks, "instagram")} />
                   <TextField label="Website" name="website" value={getSocial(user.socialLinks, "website")} />
                 </div>
+                <div className="rounded-xl border border-stone-200 bg-white/70 p-4">
+                  <h3 className="text-base font-semibold text-stone-950">
+                    Public contact
+                  </h3>
+                  <p className="mt-1 text-sm leading-6 text-stone-600">
+                    Choose what appears on your host, chef, and member profiles.
+                  </p>
+                  <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                    <TextField
+                      label="Contact email"
+                      name="contactEmail"
+                      value={getSocial(user.socialLinks, "contactEmail") || user.email || ""}
+                    />
+                    <TextField
+                      label="Contact Instagram username"
+                      name="contactInstagram"
+                      value={getSocial(user.socialLinks, "contactInstagram") || getSocial(user.socialLinks, "instagram")}
+                    />
+                  </div>
+                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                    <Checkbox
+                      checked={getBoolean(user.socialLinks, "showContactEmail")}
+                      label="Show email on public profiles"
+                      name="showContactEmail"
+                    />
+                    <Checkbox
+                      checked={getBoolean(user.socialLinks, "showContactInstagram")}
+                      label="Show Instagram on public profiles"
+                      name="showContactInstagram"
+                    />
+                  </div>
+                </div>
                 <label className="block space-y-2 text-sm font-medium">
                   <span>Bio</span>
                   <textarea
@@ -107,7 +139,9 @@ export default async function SettingsPage({
                     name="bio"
                   />
                 </label>
-                <Button type="submit">Save profile</Button>
+                <SubmitButton pendingText="Saving profile...">
+                  Save profile
+                </SubmitButton>
               </form>
             </CardContent>
           </Card>
@@ -126,9 +160,9 @@ export default async function SettingsPage({
                   and receive chef reputation.
                 </p>
                 <form action={enableChefRoleAction}>
-                  <Button type="submit" variant="outline">
+                  <SubmitButton pendingText="Adding role..." variant="outline">
                     Add Chef role
-                  </Button>
+                  </SubmitButton>
                 </form>
               </CardContent>
             </Card>
@@ -148,7 +182,9 @@ export default async function SettingsPage({
                   placeholder="New password, 8+ characters"
                   type="password"
                 />
-                <Button type="submit">Update password</Button>
+                <SubmitButton pendingText="Updating password...">
+                  Update password
+                </SubmitButton>
               </form>
             </CardContent>
           </Card>
@@ -169,7 +205,9 @@ export default async function SettingsPage({
                 <Checkbox checked={notifications.eventReminders} label="Event reminders" name="eventReminders" />
                 <Checkbox checked={notifications.ratingSummaries} label="Rating summaries" name="ratingSummaries" />
                 <Checkbox checked={notifications.adminAlerts} label="Admin alerts placeholder" name="adminAlerts" />
-                <Button type="submit" variant="outline">Save notifications</Button>
+                <SubmitButton pendingText="Saving notifications..." variant="outline">
+                  Save notifications
+                </SubmitButton>
               </form>
             </CardContent>
           </Card>
@@ -186,9 +224,9 @@ export default async function SettingsPage({
                 email. Marketplace records remain for event history.
               </p>
               <form action={deleteOwnAccountAction}>
-                <Button type="submit" variant="outline">
+                <SubmitButton pendingText="Deleting account..." variant="outline">
                   Delete my account
-                </Button>
+                </SubmitButton>
               </form>
             </CardContent>
           </Card>
@@ -251,10 +289,30 @@ function parseNotifications(value: unknown) {
   };
 }
 
+function getUpdatedMessage(value: string) {
+  const messages: Record<string, string> = {
+    "chef-role": "Chef role added. Your chef profile is ready to use.",
+    notifications: "Notification preferences saved.",
+    password: "Password updated.",
+    profile: "Profile saved. Public contact preferences are up to date.",
+    "verification-sent": "Verification email sent.",
+  };
+
+  return messages[value] ?? "Changes saved.";
+}
+
 function getSocial(value: unknown, key: string) {
   if (!value || typeof value !== "object") {
     return "";
   }
 
   return String((value as Record<string, string>)[key] ?? "");
+}
+
+function getBoolean(value: unknown, key: string) {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+
+  return (value as Record<string, unknown>)[key] === true;
 }

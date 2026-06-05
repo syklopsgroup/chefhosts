@@ -2,7 +2,6 @@ import { EventForm } from "@/components/host/event-form";
 import { SiteHeader } from "@/components/layout/site-header";
 import { Badge } from "@/components/ui/badge";
 import { requireUser } from "@/lib/authz";
-import { createMathChallenge } from "@/lib/security/server";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +12,6 @@ export default async function NewEventPage({
 }) {
   const session = await requireUser();
   const { error } = await searchParams;
-  const challenge = await createMathChallenge("create-event");
 
   return (
     <main className="min-h-screen bg-stone-50">
@@ -33,23 +31,15 @@ export default async function NewEventPage({
             {getEventErrorMessage(error)}
           </div>
         ) : null}
-        <EventForm challenge={challenge} user={session.user} />
+        <EventForm user={session.user} />
       </section>
     </main>
   );
 }
 
 function getEventErrorMessage(error: string) {
-  if (error === "verify-email-required") {
-    return "Please verify your email before using this feature.";
-  }
-
   if (error === "rate-limit") {
     return "Too many attempts. Please try again later.";
-  }
-
-  if (error === "math") {
-    return "Please solve the math puzzle and try again.";
   }
 
   return "We could not create that event. Please check the form and try again.";

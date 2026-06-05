@@ -1,4 +1,6 @@
 import { Prisma, type DealStatus } from "@prisma/client";
+import { getPublicContactLinks } from "@/lib/contact";
+import type { PermissionUser } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 
 export type DbEventCard = {
@@ -29,9 +31,11 @@ export type DbEventCard = {
   chefShouldBring: string;
   diningStyle: string;
   eventType: "HOST_EVENT" | "CHEF_CREATED_EVENT";
+  visibility: "PUBLIC" | "MEMBERS_ONLY" | "PRIVATE_INVITE_ONLY";
+  shareToken?: string | null;
   createdByRole: "HOST" | "CHEF" | "ADMIN";
   acceptingChefInterests: boolean;
-  imageGradient: string;
+  imageUrl: string;
 };
 
 export type DbChefInterest = {
@@ -91,10 +95,17 @@ const eventInclude = {
   hostProfile: { include: { user: true } },
 } satisfies Prisma.EventInclude;
 
-export async function getMarketplaceEvents() {
+export async function getMarketplaceEvents({
+  includePrivate = false,
+  user,
+}: {
+  includePrivate?: boolean;
+  user?: PermissionUser | null;
+} = {}) {
   const events = await prisma.event.findMany({
     include: eventInclude,
     orderBy: { eventDate: "asc" },
+    where: getVisibilityWhere({ includePrivate, user }),
   });
 
   return events.map(mapEvent);
@@ -105,7 +116,10 @@ export async function getFeaturedMarketplaceEvents(limit = 3) {
     include: eventInclude,
     orderBy: { eventDate: "asc" },
     take: limit,
-    where: { status: { in: ["OPEN", "BOOKED", "NEGOTIATING"] } },
+    where: {
+      status: { in: ["OPEN", "BOOKED", "NEGOTIATING"] },
+      visibility: "PUBLIC",
+    },
   });
 
   return events.map(mapEvent);
@@ -205,6 +219,10 @@ export async function getChefDirectoryProfiles() {
     profileId: chef.id,
     name: chef.displayName || chef.user.displayName || chef.user.name || "Chef",
     city: chef.city,
+    contactLinks: getPublicContactLinks({
+      accountEmail: chef.user.email,
+      socialLinks: chef.user.socialLinks,
+    }),
     region: chef.city,
     cuisines: chef.cuisines,
     bio: chef.bio ?? "ChefHosts chef building private dining reputation.",
@@ -363,6 +381,24 @@ const dealInclude = {
 type IncludedEvent = Prisma.EventGetPayload<{ include: typeof eventInclude }>;
 type IncludedDeal = Prisma.DealGetPayload<{ include: typeof dealInclude }>;
 
+function getVisibilityWhere({
+  includePrivate,
+  user,
+}: {
+  includePrivate: boolean;
+  user?: PermissionUser | null;
+}): Prisma.EventWhereInput {
+  if (includePrivate) {
+    return {};
+  }
+
+  return {
+    visibility: {
+      in: user?.id ? ["PUBLIC", "MEMBERS_ONLY"] : ["PUBLIC"],
+    },
+  };
+}
+
 function mapEvent(event: IncludedEvent): DbEventCard {
   return {
     id: event.id,
@@ -402,9 +438,11 @@ function mapEvent(event: IncludedEvent): DbEventCard {
       event.chefShouldBring ?? "Chef will confirm tools and finishing ingredients.",
     diningStyle: event.diningStyle ?? "Private dinner",
     eventType: event.eventType,
+    visibility: event.visibility,
+    shareToken: event.shareToken,
     createdByRole: event.createdByRole,
     acceptingChefInterests: event.acceptingChefInterests,
-    imageGradient: gradientFor(event.id),
+    imageUrl: imageFor(event.id, event.title, event.cuisine),
   };
 }
 
@@ -559,14 +597,35 @@ function average(values: number[]) {
   return realValues.reduce((sum, value) => sum + value, 0) / realValues.length;
 }
 
-function gradientFor(id: string) {
-  const gradients = [
-    "from-amber-200 via-white to-emerald-200",
-    "from-rose-200 via-white to-amber-200",
-    "from-lime-200 via-white to-orange-200",
-    "from-stone-200 via-white to-amber-200",
+function imageFor(id: string, title: string, cuisine: string) {
+  const eventText = `${title} ${cuisine}`.toLowerCase();
+
+  if (
+    eventText.includes("coastal") ||
+    eventText.includes("japanese") ||
+    eventText.includes("seafood")
+  ) {
+    return "/images/events/chef-plating.png";
+  }
+
+  if (
+    eventText.includes("rooftop") ||
+    eventText.includes("harvest") ||
+    eventText.includes("mediterranean")
+  ) {
+    return "/images/events/tasting-table.png";
+  }
+
+  if (eventText.includes("levantine") || eventText.includes("table")) {
+    return "/images/events/private-table.png";
+  }
+
+  const images = [
+    "/images/events/private-table.png",
+    "/images/events/chef-plating.png",
+    "/images/events/tasting-table.png",
   ];
   const index = Array.from(id).reduce((sum, char) => sum + char.charCodeAt(0), 0);
 
-  return gradients[index % gradients.length];
+  return images[index % images.length];
 }

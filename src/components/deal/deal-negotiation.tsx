@@ -7,6 +7,7 @@ import { RatingLinkCard } from "@/components/rating/rating-link-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { getDbDeal, getDbEvent } from "@/lib/db-marketplace";
 import {
   canManageEventDishes,
@@ -242,9 +243,14 @@ function StatusButton({
     <form action={updateDealStatusAction}>
       <input name="dealId" type="hidden" value={dealId} />
       <input name="status" type="hidden" value={status} />
-      <Button className="w-full" disabled={disabled} type="submit" variant={variant}>
+      <SubmitButton
+        className="w-full"
+        disabled={disabled}
+        pendingText="Updating deal..."
+        variant={variant}
+      >
         {label}
-      </Button>
+      </SubmitButton>
     </form>
   );
 }

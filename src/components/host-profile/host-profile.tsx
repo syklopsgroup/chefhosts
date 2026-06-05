@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { ContactCard } from "@/components/profile/contact-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { getPublicContactLinks } from "@/lib/contact";
 import { getHostReputation } from "@/lib/db-marketplace";
 import { prisma } from "@/lib/prisma";
 
@@ -32,6 +34,12 @@ export async function HostProfile({ hostId }: { hostId: string }) {
       };
   const hostName =
     host?.displayName || host?.user.displayName || host?.user.name || "Host profile";
+  const contactLinks = host
+    ? getPublicContactLinks({
+        accountEmail: host.user.email,
+        socialLinks: host.user.socialLinks,
+      })
+    : [];
 
   return (
     <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
@@ -61,32 +69,36 @@ export async function HostProfile({ hostId }: { hostId: string }) {
       </div>
 
       <div className="mt-8 grid gap-5 lg:grid-cols-[0.9fr_1.1fr]">
-        <Card>
-          <CardHeader>
-            <h2 className="text-xl font-semibold text-stone-950">
-              Hosted events
-            </h2>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {host?.events.map((event) => (
-              <Link
-                key={event.id}
-                className="block rounded-md border border-stone-200 p-4 hover:bg-stone-50"
-                href={`/events/${event.id}`}
-              >
-                <p className="font-medium text-stone-950">{event.title}</p>
-                <p className="mt-1 text-sm text-stone-600">
-                  {event.city} · {event.eventDate.toLocaleString()}
+        <div className="space-y-5">
+          <ContactCard contacts={contactLinks} />
+
+          <Card>
+            <CardHeader>
+              <h2 className="text-xl font-semibold text-stone-950">
+                Hosted events
+              </h2>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {host?.events.map((event) => (
+                <Link
+                  key={event.id}
+                  className="block rounded-md border border-stone-200 p-4 hover:bg-stone-50"
+                  href={`/events/${event.id}`}
+                >
+                  <p className="font-medium text-stone-950">{event.title}</p>
+                  <p className="mt-1 text-sm text-stone-600">
+                    {event.city} · {event.eventDate.toLocaleString()}
+                  </p>
+                </Link>
+              ))}
+              {!host || host.events.length === 0 ? (
+                <p className="text-sm text-stone-600">
+                  No hosted events found for this profile.
                 </p>
-              </Link>
-            ))}
-            {!host || host.events.length === 0 ? (
-              <p className="text-sm text-stone-600">
-                No hosted events found for this profile.
-              </p>
-            ) : null}
-          </CardContent>
-        </Card>
+              ) : null}
+            </CardContent>
+          </Card>
+        </div>
 
         <Card>
           <CardHeader>

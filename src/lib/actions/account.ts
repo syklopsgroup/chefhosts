@@ -8,6 +8,7 @@ import type { Role } from "@prisma/client";
 import { signOut } from "@/auth";
 import { softDeleteUserAccount } from "@/lib/account-deletion";
 import { requireUser } from "@/lib/authz";
+import { normalizeInstagram } from "@/lib/contact";
 import { emailEvents } from "@/lib/email/events";
 import { prisma } from "@/lib/prisma";
 import {
@@ -184,6 +185,37 @@ export async function resendVerificationEmailAction(formData: FormData) {
   redirect("/verify-email/resend?sent=1");
 }
 
+export async function resendOwnVerificationEmailAction() {
+  const session = await requireUser();
+
+  const rateLimit = await checkRateLimit({
+    action: "resend-verification",
+    key: `resend:user:${session.user.id}`,
+    limit: 3,
+    userId: session.user.id,
+    windowSeconds: 60 * 60,
+  });
+
+  if (!rateLimit.allowed) {
+    redirect("/settings?error=rate-limit");
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: { email: true, emailVerified: true, id: true },
+  });
+
+  if (user?.email && !user.emailVerified) {
+    await sendVerificationEmailSafely({
+      email: user.email,
+      requestId: randomUUID(),
+      userId: user.id,
+    });
+  }
+
+  redirect("/settings?updated=verification-sent");
+}
+
 export async function updateProfileAction(formData: FormData) {
   const session = await requireUser();
   const firstName = String(formData.get("firstName") ?? "").trim();
@@ -195,8 +227,15 @@ export async function updateProfileAction(formData: FormData) {
   const image = String(formData.get("image") ?? "").trim();
   const cuisineSpecialties = splitList(formData.get("cuisineSpecialties"));
   const hostingInterests = splitList(formData.get("hostingInterests"));
+  const contactEmail = String(formData.get("contactEmail") ?? "").trim();
   const socialLinks = {
+    contactEmail,
+    contactInstagram: normalizeInstagram(
+      String(formData.get("contactInstagram") ?? "").trim(),
+    ),
     instagram: String(formData.get("instagram") ?? "").trim(),
+    showContactEmail: formData.get("showContactEmail") === "on",
+    showContactInstagram: formData.get("showContactInstagram") === "on",
     website: String(formData.get("website") ?? "").trim(),
   };
 
@@ -220,6 +259,10 @@ export async function updateProfileAction(formData: FormData) {
 
   revalidatePath("/profile");
   revalidatePath("/settings");
+  revalidatePath("/chefs");
+  revalidatePath(`/chefs/${session.user.id}`);
+  revalidatePath(`/hosts/${session.user.id}`);
+  redirect("/settings?updated=profile");
 }
 
 export async function updatePasswordAction(formData: FormData) {

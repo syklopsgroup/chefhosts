@@ -27,6 +27,12 @@ enum EventType {
   CHEF_CREATED_EVENT
 }
 
+enum EventVisibility {
+  PUBLIC
+  MEMBERS_ONLY
+  PRIVATE_INVITE_ONLY
+}
+
 enum InterestStatus {
   PENDING
   ACCEPTED
@@ -282,6 +288,8 @@ model Event {
   chefProfileId          String?
   createdByRole          Role
   eventType              EventType     @default(HOST_EVENT)
+  visibility             EventVisibility @default(PUBLIC)
+  shareToken             String?       @unique
   acceptingChefInterests Boolean       @default(true)
   title                  String
   description            String
@@ -326,6 +334,7 @@ model Event {
   @@index([hostProfileId])
   @@index([chefProfileId])
   @@index([eventType])
+  @@index([visibility])
   @@index([acceptingChefInterests])
   @@index([status])
   @@index([eventDate])

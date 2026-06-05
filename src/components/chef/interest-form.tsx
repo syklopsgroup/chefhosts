@@ -1,9 +1,7 @@
 import { submitChefInterestAction } from "@/lib/actions/event-interests";
 import type { DbEventCard } from "@/lib/db-marketplace";
-import { MathChallengeFields } from "@/components/security/math-challenge-fields";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { createMathChallenge } from "@/lib/security/server";
+import { SubmitButton } from "@/components/ui/submit-button";
 import {
   canSubmitInterest,
   type PermissionUser,
@@ -34,8 +32,6 @@ export async function InterestForm({
       </Card>
     );
   }
-
-  const challenge = await createMathChallenge("chef-interest");
 
   return (
     <Card>
@@ -76,8 +72,9 @@ export async function InterestForm({
             name="hostShouldProvide"
             placeholder="Clear counter space, serving plates, trash bags, access two hours before service"
           />
-          <MathChallengeFields challenge={challenge} />
-          <Button type="submit">Send interest</Button>
+          <SubmitButton pendingText="Sending interest...">
+            Send interest
+          </SubmitButton>
         </form>
       </CardContent>
     </Card>

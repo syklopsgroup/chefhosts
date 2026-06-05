@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requireVerifiedUser } from "@/lib/authz";
 import { emailEvents } from "@/lib/email/events";
 import { canSubmitInterest } from "@/lib/permissions";
-import { checkRateLimit, verifyMathChallenge } from "@/lib/security/server";
+import { checkRateLimit } from "@/lib/security/server";
 
 export async function submitChefInterestAction(formData: FormData) {
   const session = await requireVerifiedUser(`/events/${String(formData.get("eventId") ?? "")}`);
@@ -18,16 +18,6 @@ export async function submitChefInterestAction(formData: FormData) {
 
   if (!eventId || !proposedMenu || !estimatedPrice) {
     redirect(`/events/${eventId || ""}?error=interest-required`);
-  }
-
-  const puzzleOk = await verifyMathChallenge({
-    action: "chef-interest",
-    answer: formData.get("mathAnswer"),
-    challengeId: formData.get("mathChallengeId"),
-  });
-
-  if (!puzzleOk) {
-    redirect(`/events/${eventId}?error=math`);
   }
 
   const rateLimit = await checkRateLimit({
@@ -62,6 +52,7 @@ export async function submitChefInterestAction(formData: FormData) {
       status: event.status,
       createdByRole: event.createdByRole,
       eventType: event.eventType,
+      visibility: event.visibility,
       acceptingChefInterests: event.acceptingChefInterests,
     })
   ) {

@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { createEventAction } from "@/lib/actions/events";
-import { MathChallengeFields, type MathChallengeView } from "@/components/security/math-challenge-fields";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { SubmitButton } from "@/components/ui/submit-button";
 import {
   canCreateEvent,
   hasRole,
@@ -23,6 +23,7 @@ type HostEventFormValues = {
   budgetRange: string;
   chefShouldBring: string;
   diningStyle: string;
+  visibility: "PUBLIC" | "MEMBERS_ONLY" | "PRIVATE_INVITE_ONLY";
 };
 
 const initialValues: HostEventFormValues = {
@@ -36,6 +37,7 @@ const initialValues: HostEventFormValues = {
   budgetRange: "",
   chefShouldBring: "",
   diningStyle: "Private dinner",
+  visibility: "PUBLIC",
 };
 
 const diningStyles = [
@@ -46,11 +48,31 @@ const diningStyles = [
   "Corporate dinner",
 ];
 
+const visibilityOptions = [
+  {
+    description: "Visible to everyone, included in public listings and search.",
+    label: "Public",
+    value: "PUBLIC",
+  },
+  {
+    description: "Visible to logged-in members and available to chefs browsing opportunities.",
+    label: "Members only",
+    value: "MEMBERS_ONLY",
+  },
+  {
+    description: "Hidden from discovery. Only owners, admins, assigned chefs, invites, and share-link visitors can access it.",
+    label: "Private invite only",
+    value: "PRIVATE_INVITE_ONLY",
+  },
+] satisfies Array<{
+  description: string;
+  label: string;
+  value: HostEventFormValues["visibility"];
+}>;
+
 export function EventForm({
-  challenge,
   user,
 }: {
-  challenge: MathChallengeView;
   user: PermissionUser;
 }) {
   const [values, setValues] = useState(initialValues);
@@ -123,6 +145,38 @@ export function EventForm({
               apply button and cannot submit interests to negotiate.
             </div>
           ) : null}
+
+          <fieldset className="space-y-3">
+            <legend className="text-sm font-semibold text-stone-950">
+              Event visibility
+            </legend>
+            <div className="grid gap-3 md:grid-cols-3">
+              {visibilityOptions.map((option) => (
+                <label
+                  className={`cursor-pointer rounded-xl border p-4 text-sm transition ${
+                    values.visibility === option.value
+                      ? "border-amber-300 bg-amber-50 text-stone-950"
+                      : "border-stone-200 bg-white text-stone-700 hover:border-stone-300"
+                  }`}
+                  key={option.value}
+                >
+                  <input
+                    checked={values.visibility === option.value}
+                    className="sr-only"
+                    name="visibility"
+                    type="radio"
+                    value={option.value}
+                    onChange={() => updateValue("visibility", option.value)}
+                  />
+                  <span className="font-semibold">{option.label}</span>
+                  <span className="mt-2 block leading-6 text-stone-600">
+                    {option.description}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
           <div className="grid gap-4 sm:grid-cols-2">
             <TextField
               label="Title"
@@ -214,12 +268,10 @@ export function EventForm({
             onChange={updateValue}
           />
 
-          <MathChallengeFields challenge={challenge} />
-
           <div className="flex flex-col gap-3 border-t border-stone-100 pt-4 sm:flex-row">
-            <Button type="submit">
+            <SubmitButton pendingText="Creating event...">
               {isChefCreatedEvent ? "Create chef-hosted event" : "Create open event"}
-            </Button>
+            </SubmitButton>
             <Button type="button" variant="outline">
               Save draft
             </Button>

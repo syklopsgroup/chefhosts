@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SiteHeader } from "@/components/layout/site-header";
+import { ContactCard } from "@/components/profile/contact-card";
 import { ChefReputationPanel } from "@/components/reputation/chef-reputation-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -77,6 +78,8 @@ export default async function ChefDetailPage({
                 ))}
               </CardContent>
             </Card>
+
+            <ContactCard contacts={chef.contactLinks} />
 
             <ChefReputationPanel userId={chef.id} />
 

@@ -17,11 +17,13 @@ export async function submitGuestRatingAction(formData: FormData) {
     redirect(`/rate/${eventId}?error=verify-email-required`);
   }
 
-  const puzzleOk = await verifyMathChallenge({
-    action: "guest-rating",
-    answer: formData.get("mathAnswer"),
-    challengeId: formData.get("mathChallengeId"),
-  });
+  const puzzleOk = session?.user?.id
+    ? true
+    : await verifyMathChallenge({
+        action: "guest-rating",
+        answer: formData.get("mathAnswer"),
+        challengeId: formData.get("mathChallengeId"),
+      });
 
   if (!puzzleOk) {
     redirect(`/rate/${eventId}?error=math`);

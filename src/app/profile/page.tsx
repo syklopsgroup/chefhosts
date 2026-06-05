@@ -2,8 +2,10 @@ import { prisma } from "@/lib/prisma";
 import { logAuthDebug } from "@/lib/auth-config";
 import { requireUser } from "@/lib/authz";
 import { SiteHeader } from "@/components/layout/site-header";
+import { ContactCard } from "@/components/profile/contact-card";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { getPublicContactLinks } from "@/lib/contact";
 
 export default async function ProfilePage() {
   const session = await requireUser();
@@ -24,6 +26,11 @@ export default async function ProfilePage() {
   if (!user) {
     return null;
   }
+
+  const contactLinks = getPublicContactLinks({
+    accountEmail: user.email,
+    socialLinks: user.socialLinks,
+  });
 
   return (
     <main className="min-h-screen bg-stone-50">
@@ -67,11 +74,17 @@ export default async function ProfilePage() {
                 <Detail label="First name" value={user.firstName} />
                 <Detail label="Last name" value={user.lastName} />
                 <Detail label="Email" value={user.email} />
+                <Detail label="Public contact" value={formatContactLinks(contactLinks)} />
                 <Detail label="Cuisine specialties" value={user.cuisineSpecialties.join(", ")} />
                 <Detail label="Hosting interests" value={user.hostingInterests.join(", ")} />
                 <Detail label="Social links" value={formatSocialLinks(user.socialLinks)} />
               </CardContent>
             </Card>
+
+            <ContactCard
+              contacts={contactLinks}
+              description="These are the contact methods currently visible on your public profiles."
+            />
 
             <Card>
               <CardHeader>
@@ -131,5 +144,13 @@ function formatSocialLinks(value: unknown) {
     return "";
   }
 
-  return Object.values(value as Record<string, string>).filter(Boolean).join(", ");
+  const links = value as Record<string, unknown>;
+
+  return [links.instagram, links.website]
+    .filter((link): link is string => typeof link === "string" && Boolean(link))
+    .join(", ");
+}
+
+function formatContactLinks(contacts: { label: string }[]) {
+  return contacts.map((contact) => contact.label).join(", ");
 }

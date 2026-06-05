@@ -65,8 +65,18 @@ export function LoginForm({
         </label>
         <MathChallengeFields challenge={challenge} />
         {error ? <p className="text-sm text-rose-700">{error}</p> : null}
-        <Button className="w-full" disabled={isPending} type="submit">
-          {isPending ? "Signing in..." : "Login"}
+        <Button className="w-full gap-2" disabled={isPending} type="submit">
+          {isPending ? (
+            <>
+              <span
+                aria-hidden="true"
+                className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent"
+              />
+              <span>Signing in...</span>
+            </>
+          ) : (
+            "Login"
+          )}
         </Button>
       </form>
       <Button

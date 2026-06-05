@@ -48,7 +48,7 @@ export async function AdminDashboard({
     prisma.user.findMany({ include: { roles: true }, orderBy: { createdAt: "desc" } }),
     prisma.chefProfile.findMany({ include: { user: true } }),
     prisma.hostProfile.findMany({ include: { user: true } }),
-    getMarketplaceEvents(),
+    getMarketplaceEvents({ includePrivate: true }),
     prisma.eventInterest.findMany({
       include: { chefProfile: true, event: true },
       orderBy: { createdAt: "desc" },
@@ -172,7 +172,7 @@ export async function AdminDashboard({
         />
 
         <AdminTable
-          columns={["Event", "Host", "Chef", "Status", "Guests"]}
+          columns={["Event", "Host", "Chef", "Visibility", "Status", "Guests"]}
           rows={events.map((event) => [
             <Link
               className="font-medium text-stone-950 hover:text-emerald-700"
@@ -183,6 +183,9 @@ export async function AdminDashboard({
             </Link>,
             event.host,
             event.chef,
+            <Badge key={`${event.id}_visibility`}>
+              {getVisibilityLabel(event.visibility)}
+            </Badge>,
             <Badge key={`${event.id}_status`}>{event.status}</Badge>,
             `${event.guestCount}`,
           ])}
@@ -276,6 +279,18 @@ export async function AdminDashboard({
       </div>
     </section>
   );
+}
+
+function getVisibilityLabel(visibility: string) {
+  if (visibility === "MEMBERS_ONLY") {
+    return "Members only";
+  }
+
+  if (visibility === "PRIVATE_INVITE_ONLY") {
+    return "Private";
+  }
+
+  return "Public";
 }
 
 type Cell = string | number | ReactNode;

@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export default async function EventsPage() {
   const session = await auth();
-  const events = await getMarketplaceEvents();
+  const events = await getMarketplaceEvents({ user: session?.user });
 
   return (
     <main className="min-h-screen bg-stone-50">

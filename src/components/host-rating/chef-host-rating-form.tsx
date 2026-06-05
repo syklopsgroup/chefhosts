@@ -1,6 +1,6 @@
 import { submitChefHostRatingAction } from "@/lib/actions/ratings";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { SubmitButton } from "@/components/ui/submit-button";
 
 export function ChefHostRatingForm({ eventId }: { eventId: string }) {
   return (
@@ -35,7 +35,9 @@ export function ChefHostRatingForm({ eventId }: { eventId: string }) {
             name="comment"
             placeholder="Optional comment about the host setup"
           />
-          <Button type="submit">Submit host rating</Button>
+          <SubmitButton pendingText="Submitting rating...">
+            Submit host rating
+          </SubmitButton>
         </form>
       </CardContent>
     </Card>

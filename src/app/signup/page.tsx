@@ -5,8 +5,8 @@ import { signupAction } from "@/lib/actions/account";
 import { SiteHeader } from "@/components/layout/site-header";
 import { MathChallengeFields } from "@/components/security/math-challenge-fields";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { createMathChallenge } from "@/lib/security/server";
 
 export const dynamic = "force-dynamic";
@@ -92,7 +92,9 @@ export default async function SignupPage({
                   account roles.
                 </p>
               </div>
-              <Button type="submit">Create account</Button>
+              <SubmitButton pendingText="Creating account...">
+                Create account
+              </SubmitButton>
             </form>
             <p className="mt-5 text-sm text-stone-600">
               Already have an account?{" "}

@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { SubmitButton } from "@/components/ui/submit-button";
 import type { PermissionUser } from "@/lib/permissions";
 import { MathChallengeFields } from "@/components/security/math-challenge-fields";
 import { createMathChallenge } from "@/lib/security/server";
@@ -47,8 +48,13 @@ export async function InviteResponsePage({
 
   const accepted = invite.status === "ACCEPTED";
   const declined = invite.status === "DECLINED";
-  const acceptChallenge = await createMathChallenge("invite-response");
-  const declineChallenge = await createMathChallenge("invite-response");
+  const needsChallenge = !user?.id;
+  const acceptChallenge = needsChallenge
+    ? await createMathChallenge("invite-response")
+    : null;
+  const declineChallenge = needsChallenge
+    ? await createMathChallenge("invite-response")
+    : null;
 
   return (
     <section className="mx-auto max-w-3xl px-4 py-10 sm:px-6 lg:px-8">
@@ -119,8 +125,12 @@ export async function InviteResponsePage({
                     type="email"
                   />
                 </div>
-                <MathChallengeFields challenge={acceptChallenge} />
-                <Button type="submit">Accept invite</Button>
+                {acceptChallenge ? (
+                  <MathChallengeFields challenge={acceptChallenge} />
+                ) : null}
+                <SubmitButton pendingText="Accepting invite...">
+                  Accept invite
+                </SubmitButton>
               </form>
               <form action={declineEventInviteAction} className="space-y-4">
                 <input name="token" type="hidden" value={token} />
@@ -130,10 +140,12 @@ export async function InviteResponsePage({
                   type="hidden"
                   value={user?.email ?? invite.email ?? ""}
                 />
-                <MathChallengeFields challenge={declineChallenge} />
-                <Button type="submit" variant="outline">
+                {declineChallenge ? (
+                  <MathChallengeFields challenge={declineChallenge} />
+                ) : null}
+                <SubmitButton pendingText="Declining..." variant="outline">
                   Decline
-                </Button>
+                </SubmitButton>
               </form>
             </div>
           ) : null}

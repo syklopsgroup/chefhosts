@@ -1,6 +1,6 @@
 import { addEventDishAction } from "@/lib/actions/dishes";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { SubmitButton } from "@/components/ui/submit-button";
 
 const courseTypes = ["Starter", "Main", "Side", "Dessert", "Drink"];
 
@@ -56,7 +56,9 @@ export function DishManager({ eventId }: { eventId: string }) {
             name="ingredients"
             placeholder="Scallops, sourdough, yuzu, chives, olive oil"
           />
-          <Button type="submit">Add dish to event</Button>
+          <SubmitButton pendingText="Adding dish...">
+            Add dish to event
+          </SubmitButton>
         </form>
       </CardContent>
     </Card>

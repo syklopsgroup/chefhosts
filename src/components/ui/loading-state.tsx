@@ -10,7 +10,7 @@ export function LoadingState({
   return (
     <div
       className={cn(
-        "rounded-lg border border-stone-200 bg-white p-5",
+        "rounded-xl border border-stone-200 bg-white/80 p-4 shadow-[0_10px_28px_rgba(0,29,61,0.08)]",
         className,
       )}
     >

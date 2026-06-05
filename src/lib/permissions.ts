@@ -14,6 +14,8 @@ export type PermissionEvent = {
   hostUserId?: string | null;
   chefId?: string | null;
   chefUserId?: string | null;
+  visibility?: "PUBLIC" | "MEMBERS_ONLY" | "PRIVATE_INVITE_ONLY" | null;
+  shareToken?: string | null;
   status?: string | null;
   createdByRole?: RoleName | null;
   eventType?: "HOST_EVENT" | "CHEF_CREATED_EVENT" | null;
@@ -162,6 +164,10 @@ export function canSubmitInterest(
     return false;
   }
 
+  if (event.visibility === "PRIVATE_INVITE_ONLY") {
+    return false;
+  }
+
   if (
     event.eventType !== "HOST_EVENT" ||
     event.acceptingChefInterests !== true ||
@@ -171,6 +177,50 @@ export function canSubmitInterest(
   }
 
   return !ownsEvent(user, event);
+}
+
+export function canViewEvent({
+  hasInviteAccess,
+  shareToken,
+  event,
+  user,
+}: {
+  hasInviteAccess?: boolean;
+  shareToken?: string | null;
+  event: PermissionEvent | null | undefined;
+  user?: PermissionUser | null;
+}) {
+  if (!event) {
+    return false;
+  }
+
+  if (event.visibility === "PUBLIC" || !event.visibility) {
+    return true;
+  }
+
+  if (event.visibility === "MEMBERS_ONLY") {
+    return Boolean(user?.id);
+  }
+
+  if (isAdmin(user) || (user && ownsEvent(user, event))) {
+    return true;
+  }
+
+  if (hasInviteAccess) {
+    return true;
+  }
+
+  return Boolean(
+    shareToken &&
+      event.shareToken &&
+      shareToken === event.shareToken,
+  );
+}
+
+export function requiresEventLogin(
+  event: PermissionEvent | null | undefined,
+) {
+  return event?.visibility === "MEMBERS_ONLY";
 }
 
 export function canAttendEvent({

@@ -7,7 +7,7 @@ export function Badge({ className, ...props }: HTMLAttributes<HTMLSpanElement>) 
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-md border px-2.5 py-1 text-xs font-medium",
+        "inline-flex items-center rounded-lg border px-2.5 py-1 text-[0.66rem] font-bold uppercase tracking-[0.12em]",
         getBadgeTone(label),
         className,
       )}
@@ -33,5 +33,5 @@ function getBadgeTone(label: string) {
     return "border-sky-200 bg-sky-50 text-sky-800";
   }
 
-  return "border-stone-200 bg-stone-50 text-stone-700";
+  return "border-stone-200 bg-stone-100/80 text-stone-700";
 }

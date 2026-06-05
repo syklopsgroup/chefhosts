@@ -1,11 +1,18 @@
 import Link from "next/link";
+import Image from "next/image";
 import type { ReactNode } from "react";
 import { acceptInterestAction, rejectInterestAction } from "@/lib/actions/deals";
+import {
+  disableEventShareTokenAction,
+  regenerateEventShareTokenAction,
+  updateEventVisibilityAction,
+} from "@/lib/actions/events";
 import { EventMenu } from "@/components/menu/event-menu";
 import { EventRatingSummary } from "@/components/rating/rating-summary";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { SubmitButton } from "@/components/ui/submit-button";
 import {
   getDbDealForEvent,
   getDbEvent,
@@ -61,17 +68,35 @@ export async function EventDetail({
     canViewEventInterests(user, event, interest),
   );
   const canManageInterests = canManageEventInterest(user, event);
+  const canManagePrivateLinks = canSendGuestInvites(user, event);
+  const privateShareUrl =
+    event.visibility === "PRIVATE_INVITE_ONLY" && event.shareToken
+      ? `${getAppUrl()}/events/${event.id}?token=${event.shareToken}`
+      : "";
 
   return (
     <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
       <div className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
         <div className="space-y-5">
           <Card className="overflow-hidden">
-            <div className={`h-56 bg-gradient-to-br ${event.imageGradient}`} />
+            <div className="relative h-64 overflow-hidden bg-stone-900">
+              <Image
+                alt={`${event.title} private dining event`}
+                className="object-cover"
+                fill
+                priority
+                sizes="(min-width: 1024px) 60vw, 100vw"
+                src={event.imageUrl}
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-stone-950/40 via-transparent to-transparent" />
+            </div>
             <CardContent className="pt-5">
               <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
                 <div>
-                  <Badge>{event.status}</Badge>
+                  <div className="flex flex-wrap gap-2">
+                    <Badge>{event.status}</Badge>
+                    <Badge className="bg-white">{getVisibilityLabel(event.visibility)}</Badge>
+                  </div>
                   <h1 className="mt-4 text-3xl font-semibold tracking-tight text-stone-950">
                     {event.title}
                   </h1>
@@ -95,6 +120,84 @@ export async function EventDetail({
           {event.status === "OPEN" && canSubmitInterest(user, event)
             ? interestForm
             : null}
+
+          {canManagePrivateLinks ? (
+            <Card>
+              <CardHeader>
+                <h2 className="text-xl font-semibold text-stone-950">
+                  Visibility settings
+                </h2>
+                <p className="text-sm text-stone-600">
+                  Control whether this event appears publicly, only to members,
+                  or only by private link and invite.
+                </p>
+              </CardHeader>
+              <CardContent>
+                <form action={updateEventVisibilityAction} className="space-y-3">
+                  <input name="eventId" type="hidden" value={event.id} />
+                  <label className="block space-y-2 text-sm font-medium">
+                    <span>Event visibility</span>
+                    <select
+                      className="h-10 w-full rounded-md border border-stone-300 bg-white px-3 text-sm outline-none focus:border-stone-950"
+                      defaultValue={event.visibility}
+                      name="visibility"
+                    >
+                      <option value="PUBLIC">Public</option>
+                      <option value="MEMBERS_ONLY">Members only</option>
+                      <option value="PRIVATE_INVITE_ONLY">
+                        Private invite only
+                      </option>
+                    </select>
+                  </label>
+                  <SubmitButton pendingText="Saving visibility...">
+                    Save visibility
+                  </SubmitButton>
+                </form>
+              </CardContent>
+            </Card>
+          ) : null}
+
+          {event.visibility === "PRIVATE_INVITE_ONLY" && canManagePrivateLinks ? (
+            <Card>
+              <CardHeader>
+                <h2 className="text-xl font-semibold text-stone-950">
+                  Private share link
+                </h2>
+                <p className="text-sm text-stone-600">
+                  Anyone with this link can view the private event. Regenerating
+                  the link disables the previous one.
+                </p>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {privateShareUrl ? (
+                  <input
+                    className="h-10 w-full rounded-md border border-stone-300 bg-white px-3 text-sm text-stone-700"
+                    readOnly
+                    value={privateShareUrl}
+                  />
+                ) : (
+                  <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
+                    Sharing is disabled. Regenerate a link to allow private
+                    access.
+                  </p>
+                )}
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <form action={regenerateEventShareTokenAction}>
+                    <input name="eventId" type="hidden" value={event.id} />
+                    <SubmitButton pendingText="Regenerating...">
+                      Regenerate share link
+                    </SubmitButton>
+                  </form>
+                  <form action={disableEventShareTokenAction}>
+                    <input name="eventId" type="hidden" value={event.id} />
+                    <SubmitButton pendingText="Disabling..." variant="outline">
+                      Disable link
+                    </SubmitButton>
+                  </form>
+                </div>
+              </CardContent>
+            </Card>
+          ) : null}
 
           {visibleInterests.length > 0 && canManageInterests ? (
             <Card>
@@ -132,7 +235,9 @@ export async function EventDetail({
                             type="hidden"
                             value={interest.id}
                           />
-                          <Button type="submit">Accept interest</Button>
+                          <SubmitButton pendingText="Accepting...">
+                            Accept interest
+                          </SubmitButton>
                         </form>
                         <form action={rejectInterestAction}>
                           <input
@@ -140,9 +245,9 @@ export async function EventDetail({
                             type="hidden"
                             value={interest.id}
                           />
-                          <Button type="submit" variant="outline">
+                          <SubmitButton pendingText="Rejecting..." variant="outline">
                             Reject
-                          </Button>
+                          </SubmitButton>
                         </form>
                       </div>
                     ) : null}
@@ -181,6 +286,10 @@ export async function EventDetail({
                     ? "Host-created event"
                     : "Chef-created event"
                 }
+              />
+              <DetailRow
+                label="Visibility"
+                value={getVisibilityLabel(event.visibility)}
               />
               <DetailRow
                 label="Chef interests"
@@ -259,6 +368,27 @@ export async function EventDetail({
         </div>
       </div>
     </section>
+  );
+}
+
+function getVisibilityLabel(visibility: string) {
+  if (visibility === "MEMBERS_ONLY") {
+    return "Members only";
+  }
+
+  if (visibility === "PRIVATE_INVITE_ONLY") {
+    return "Private invite only";
+  }
+
+  return "Public";
+}
+
+function getAppUrl() {
+  return (
+    process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") ||
+    process.env.NEXTAUTH_URL?.replace(/\/$/, "") ||
+    process.env.AUTH_URL?.replace(/\/$/, "") ||
+    "http://localhost:3000"
   );
 }
 

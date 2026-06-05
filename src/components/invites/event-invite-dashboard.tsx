@@ -7,12 +7,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { MathChallengeFields } from "@/components/security/math-challenge-fields";
+import { SubmitButton } from "@/components/ui/submit-button";
 import {
   canSeeGuestInviteList,
   type PermissionUser,
 } from "@/lib/permissions";
-import { createMathChallenge } from "@/lib/security/server";
 
 export async function EventInviteDashboard({
   eventId,
@@ -32,8 +31,6 @@ export async function EventInviteDashboard({
       where: { eventId },
     }),
   ]);
-  const inviteChallenge = await createMathChallenge("create-invite");
-
   if (!event) {
     return (
       <section className="mx-auto max-w-3xl px-4 py-10 sm:px-6 lg:px-8">
@@ -132,8 +129,9 @@ export async function EventInviteDashboard({
                   type="email"
                 />
               </label>
-              <MathChallengeFields challenge={inviteChallenge} />
-              <Button type="submit">Generate invite link</Button>
+              <SubmitButton pendingText="Generating invite...">
+                Generate invite link
+              </SubmitButton>
             </form>
             {inviteUrl ? (
               <div className="rounded-md border border-stone-200 p-3">

@@ -1,10 +1,12 @@
 import Link from "next/link";
+import { auth } from "@/auth";
 import { submitGuestRatingAction } from "@/lib/actions/ratings";
 import { DishCard } from "@/components/menu/event-menu";
 import { MathChallengeFields } from "@/components/security/math-challenge-fields";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { SubmitButton } from "@/components/ui/submit-button";
 import {
   getDbEvent,
   getDbEventDishes,
@@ -26,10 +28,11 @@ export async function RatingPage({
   ratingToken?: string;
   submitted?: boolean;
 }) {
-  const [event, dishes, summary] = await Promise.all([
+  const [event, dishes, summary, session] = await Promise.all([
     getDbEvent(eventId),
     getDbEventDishes(eventId),
     getEventRatingSummary(eventId),
+    auth(),
   ]);
   const invite = inviteToken
     ? await prisma.eventInvite.findUnique({
@@ -64,7 +67,9 @@ export async function RatingPage({
     );
   }
 
-  const challenge = await createMathChallenge("guest-rating");
+  const challenge = session?.user?.id
+    ? null
+    : await createMathChallenge("guest-rating");
 
   if (submitted) {
     return (
@@ -189,12 +194,14 @@ export async function RatingPage({
               placeholder="Optional anonymous comment about the chef experience"
             />
             <div className="flex flex-col gap-3 sm:flex-row">
-              <div className="w-full sm:max-w-xs">
-                <MathChallengeFields challenge={challenge} />
-              </div>
-              <Button disabled={!canRate} type="submit">
+              {challenge ? (
+                <div className="w-full sm:max-w-xs">
+                  <MathChallengeFields challenge={challenge} />
+                </div>
+              ) : null}
+              <SubmitButton disabled={!canRate} pendingText="Submitting ratings...">
                 Submit anonymous ratings
-              </Button>
+              </SubmitButton>
               <Button asChild variant="outline">
                 <Link href={`/events/${event.id}`}>Back to event</Link>
               </Button>

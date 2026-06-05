@@ -1,15 +1,16 @@
 "use server";
 
+import { randomBytes } from "node:crypto";
 import { redirect } from "next/navigation";
 import { EventType, Role } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { requireVerifiedUser } from "@/lib/authz";
+import { requireUser } from "@/lib/authz";
 import { emailEvents } from "@/lib/email/events";
 import { canCreateEvent, hasRole } from "@/lib/permissions";
-import { checkRateLimit, verifyMathChallenge } from "@/lib/security/server";
+import { checkRateLimit } from "@/lib/security/server";
 
 export async function createEventAction(formData: FormData) {
-  const session = await requireVerifiedUser("/events/new");
+  const session = await requireUser();
 
   const rateLimit = await checkRateLimit({
     action: "create-event",
@@ -21,16 +22,6 @@ export async function createEventAction(formData: FormData) {
 
   if (!rateLimit.allowed) {
     redirect("/events/new?error=rate-limit");
-  }
-
-  const puzzleOk = await verifyMathChallenge({
-    action: "create-event",
-    answer: formData.get("mathAnswer"),
-    challengeId: formData.get("mathChallengeId"),
-  });
-
-  if (!puzzleOk) {
-    redirect("/events/new?error=math");
   }
 
   if (!canCreateEvent(session.user)) {
@@ -46,6 +37,7 @@ export async function createEventAction(formData: FormData) {
   const acceptingChefInterests =
     eventType === EventType.HOST_EVENT &&
     formData.get("acceptingChefInterests") === "on";
+  const visibility = parseEventVisibility(formData.get("visibility"));
 
   if (eventType === EventType.HOST_EVENT && !hasRole(session.user, "HOST")) {
     redirect("/events/new?error=host-role-required");
@@ -112,6 +104,9 @@ export async function createEventAction(formData: FormData) {
       chefProfileId: chefProfile?.id,
       createdByRole,
       eventType,
+      visibility,
+      shareToken:
+        visibility === "PRIVATE_INVITE_ONLY" ? createShareToken() : undefined,
       acceptingChefInterests,
       title,
       description,
@@ -138,6 +133,126 @@ export async function createEventAction(formData: FormData) {
   });
 
   redirect(`/events/${event.id}`);
+}
+
+export async function regenerateEventShareTokenAction(formData: FormData) {
+  const session = await requireUser();
+  const eventId = String(formData.get("eventId") ?? "");
+
+  const event = await prisma.event.findUnique({
+    include: {
+      chefProfile: { select: { userId: true } },
+      hostProfile: { select: { userId: true } },
+    },
+    where: { id: eventId },
+  });
+
+  if (!event) {
+    redirect("/events?error=event-not-found");
+  }
+
+  if (!canCreatePrivateLink(session.user, event)) {
+    redirect(`/events/${eventId}?error=event-permission`);
+  }
+
+  await prisma.event.update({
+    data: {
+      shareToken: createShareToken(),
+      visibility: "PRIVATE_INVITE_ONLY",
+    },
+    where: { id: eventId },
+  });
+
+  redirect(`/events/${eventId}?share=regenerated`);
+}
+
+export async function updateEventVisibilityAction(formData: FormData) {
+  const session = await requireUser();
+  const eventId = String(formData.get("eventId") ?? "");
+  const visibility = parseEventVisibility(formData.get("visibility"));
+
+  const event = await prisma.event.findUnique({
+    include: {
+      chefProfile: { select: { userId: true } },
+      hostProfile: { select: { userId: true } },
+    },
+    where: { id: eventId },
+  });
+
+  if (!event) {
+    redirect("/events?error=event-not-found");
+  }
+
+  if (!canCreatePrivateLink(session.user, event)) {
+    redirect(`/events/${eventId}?error=event-permission`);
+  }
+
+  await prisma.event.update({
+    data: {
+      visibility,
+      shareToken:
+        visibility === "PRIVATE_INVITE_ONLY"
+          ? event.shareToken ?? createShareToken()
+          : null,
+    },
+    where: { id: eventId },
+  });
+
+  redirect(`/events/${eventId}?visibility=updated`);
+}
+
+export async function disableEventShareTokenAction(formData: FormData) {
+  const session = await requireUser();
+  const eventId = String(formData.get("eventId") ?? "");
+
+  const event = await prisma.event.findUnique({
+    include: {
+      chefProfile: { select: { userId: true } },
+      hostProfile: { select: { userId: true } },
+    },
+    where: { id: eventId },
+  });
+
+  if (!event) {
+    redirect("/events?error=event-not-found");
+  }
+
+  if (!canCreatePrivateLink(session.user, event)) {
+    redirect(`/events/${eventId}?error=event-permission`);
+  }
+
+  await prisma.event.update({
+    data: { shareToken: null },
+    where: { id: eventId },
+  });
+
+  redirect(`/events/${eventId}?share=disabled`);
+}
+
+function canCreatePrivateLink(
+  user: { id?: string; roles?: string[] },
+  event: {
+    chefProfile?: { userId: string } | null;
+    hostProfile: { userId: string };
+    ownerId: string;
+  },
+) {
+  return Boolean(
+    user.roles?.includes("ADMIN") ||
+      event.ownerId === user.id ||
+      event.hostProfile.userId === user.id ||
+      event.chefProfile?.userId === user.id,
+  );
+}
+
+function parseEventVisibility(value: FormDataEntryValue | null) {
+  return value === "MEMBERS_ONLY" || value === "PRIVATE_INVITE_ONLY"
+    ? value
+    : "PUBLIC";
+}
+
+function createShareToken() {
+  return randomBytes(24).toString("base64url");
 }
 
 function parseBudgetFloor(value: string) {

@@ -26,16 +26,6 @@ export async function createEventInviteAction(formData: FormData) {
     redirect(`/events/${eventId}/invites?error=rate-limit`);
   }
 
-  const puzzleOk = await verifyMathChallenge({
-    action: "create-invite",
-    answer: formData.get("mathAnswer"),
-    challengeId: formData.get("mathChallengeId"),
-  });
-
-  if (!puzzleOk) {
-    redirect(`/events/${eventId}/invites?error=math`);
-  }
-
   const event = await prisma.event.findUnique({
     where: { id: eventId },
     include: {
@@ -108,11 +98,13 @@ async function respondToInvite(
     redirect(`/invite/${token}?error=verify-email-required`);
   }
 
-  const puzzleOk = await verifyMathChallenge({
-    action: "invite-response",
-    answer: formData.get("mathAnswer"),
-    challengeId: formData.get("mathChallengeId"),
-  });
+  const puzzleOk = session?.user?.id
+    ? true
+    : await verifyMathChallenge({
+        action: "invite-response",
+        answer: formData.get("mathAnswer"),
+        challengeId: formData.get("mathChallengeId"),
+      });
 
   if (!puzzleOk) {
     redirect(`/invite/${token}?error=math`);
