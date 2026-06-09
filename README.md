@@ -255,6 +255,12 @@ npm run lint
 npm run build
 ```
 
+Production UAT notes:
+
+- Render environment checklist: `docs/deployment/render-env.md`
+- Production readiness report: `docs/qa/production-readiness-report.md`
+- Health check route: `/api/health`
+
 ## Copy Local DB to Render Production DB
 
 These scripts are for MVP/dev use only. They are intentionally destructive:
